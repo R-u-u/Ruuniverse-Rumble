@@ -49,3 +49,13 @@ func button(parent: Control, title: String, rect: Rect2, callback: Callable) -> 
 	node.add_theme_color_override("font_disabled_color", MUTED)
 	place(parent, node, rect)
 	return node
+
+
+func currency_row(parent: Control, keys: Array, rect: Rect2) -> Dictionary:
+	var fields := {}
+	var width := rect.size.x / keys.size()
+	for key in keys:
+		var x := rect.position.x + width * fields.size()
+		label(parent, key, x, rect.position.y, 16)
+		fields[key] = label(parent, "", x, rect.position.y + 26, 21, GOLD)
+	return fields

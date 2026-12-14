@@ -9,6 +9,10 @@ const CONDITIONS = {
 const LABELS = ["HP", "ATK", "MAG", "DEF", "RES", "SPD", "CRIT", "CDMG", "ACC", "EVA", "TEN", "AGR"]
 
 
+static func rarity(hero: Dictionary) -> String:
+	return "%d★" % hero.rarity
+
+
 static func classification(hero: Dictionary) -> String:
 	var sub = hero.get("subtype", "")
 	return hero.archetype + (" (" + sub + ")" if sub else "")
@@ -92,6 +96,8 @@ static func body(battle, unit) -> String:
 					else "  ·  Waiting"
 				)
 		var title = labels[i] + (" · " + skill.title if i else "")
+		if not battle and slot != "basic":
+			title += "  Lv. %d" % skill.level
 		lines.append("[color=#ffd485]%s[/color]    %s" % [title, text])
 		i += 1
 	if not battle:
@@ -111,4 +117,25 @@ static func body(battle, unit) -> String:
 			lines.append(
 				"%s    %s    ·    %s    ·    %s" % [kind, effect_text(e), origin, duration]
 			)
+	return "\n".join(lines)
+
+
+static func literal(value) -> String:
+	return str(value).replace("[", "[lb]")
+
+
+static func owned_body(owned, unit) -> String:
+	var lines := PackedStringArray()
+	lines.append("[color=#77e8ff]Level %d     Prestige %d[/color]" % [owned.level, owned.prestige])
+	if not unit.hero.get("description", "").is_empty():
+		lines.append(literal(unit.hero.description))
+	lines.append("\n[color=#77e8ff]EFFECTIVE STATS[/color]")
+	lines.append(body(null, unit))
+	lines.append("\n[color=#77e8ff]EQUIPPED GEAR[/color]")
+	if owned.equipment.is_empty():
+		lines.append("No equipped slots recorded")
+	for slot in owned.equipment:
+		lines.append("%s   ·   %s" % [literal(slot), literal(owned.equipment[slot])])
+	lines.append("Skin   ·   " + (literal(owned.skin) if owned.skin else "None selected"))
+	lines.append("\n[color=#aec0d8]Owned ID   ·   " + literal(owned.instance_id) + "[/color]")
 	return "\n".join(lines)
