@@ -1,5 +1,9 @@
 # Ruuniverse Rumble · Build 4.1
 
+## Combat UI hotfix
+
+See [the Build 4.1 HP and shield test guide](docs/BUILD4_1_HOTFIX.md). HP and maximum HP come directly from the fighter. The HUD and overhead displays update on vitals_changed. Shield layers share a limit of 300% of effective maximum HP, configured by SHIELD_CAP_MULTIPLIER in combat/fighter.gd. A cap decrease trims newest shielding first. Healing and shielding remain independent. The blue strip represents the fraction of total capacity used and leaves HP visible.
+
 ## Play
 
 1. Extract the full ZIP. Open Godot 4 (tested with 4.7.2 standard), choose **Import** and select the extracted project.godot.
@@ -143,16 +147,17 @@ godot --headless -s tests/systems.gd
 godot --headless -s tests/observability.gd
 godot --headless -s tests/persistence.gd
 godot --headless -s tests/loop.gd
+godot --headless -s tests/vitals.gd
 godot --headless --quit-after 10
 ```
 
-The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback, persistence and the hub loop. The last starts the hub briefly. Check every command for script errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
+The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback, persistence, the hub loop and the HP and shield displays. The last starts the hub briefly. Check every command for script errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
 
 ## Arena and timing
 
-The simulation emits struck with battle time, source, target, applied damage and a special flag. HP, input eligibility, the log and the lower HUD follow the simulation immediately. The arena shows the approach or projectile first. Overhead HP, reaction and damage text land 0.30 battle seconds later. Visual contact never deals damage. After combat, the arena has a short interval to finish reactions.
+The simulation emits struck with battle time, source, target, applied damage and a special flag. HP, input eligibility, the log and the lower HUD follow the simulation immediately. The arena shows the approach or projectile first. Overhead HP changes immediately with the lower HUD. Reactions and damage text land 0.30 battle seconds later. Visual contact never deals damage. After combat, the arena has a short interval to finish reactions.
 
-Each actor owns its own movement. Each strike owns an effect and a snapshot of the target's resulting HP. Simultaneous hits can flash during movement. Casting during a melee run adds a casting ring while the run continues. Defeat takes priority. The arena's number method takes a signed integer and a local point. Positive values float in green for future healing displays. Periodic damage and healing use the changed signal.
+Each actor owns its own movement. Each strike records its damage and whether it was lethal for animation purposes. Animation contact never writes HP. Simultaneous hits can flash during movement. Casting during a melee run adds a casting ring while the run continues. Defeat takes priority. The arena's number method takes a signed integer and a local point. Positive values float in green for healing. Periodic damage and healing use the changed signal.
 
 ## Change the artwork
 
