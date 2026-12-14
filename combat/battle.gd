@@ -1,6 +1,7 @@
 extends RefCounted
 
 signal action_started(at: float, source: Fighter, target: Fighter, slot: String)
+signal feedback(entry: Dictionary)
 signal logged(message: String)
 signal struck(at: float, source: Fighter, target: Fighter, amount: int, special: bool)
 signal changed(at: float, target: Fighter, amount: int)
@@ -19,6 +20,8 @@ var paused := false
 var rate := 1.0
 var rng := RandomNumberGenerator.new()
 var pending := []
+var opening := []
+var starting := true
 var rules := {"minimum": 1, "mitigation": 1.0, "accuracy_bonus": 0.0}
 
 
@@ -30,6 +33,19 @@ func _init(parties: Array, seed_value := 42):
 	for unit in units:
 		event("start", unit)
 	resolve()
+	starting = false
+
+
+func report(unit, target, skill: String, detail: String, banner: String = "") -> void:
+	var entry := {
+		"line": "%s · %s → %s  %s" % [unit.hero.title, skill, target.hero.title, detail],
+		"index": units.find(target),
+		"banner": banner
+	}
+	if starting:
+		opening.append(entry)
+	else:
+		feedback.emit(entry)
 
 
 func targets(unit, spec: Dictionary) -> Array:
@@ -110,6 +126,9 @@ func activate(unit, skill, slot) -> void:
 	elif slot in ["catalyst", "climax"]:
 		event("activation", unit)
 		logged.emit(unit.hero.title + " · " + skill.title)
+	if slot in ["passive1", "passive2"]:
+		unit.activations[slot] = elapsed
+		report(unit, unit, skill.title, "Passive triggered", "Passive · " + skill.title)
 	for effect in skill.effects:
 		var group := targets(unit, effect.target) if effect.has("target") else selected
 		for target in group:
@@ -124,6 +143,8 @@ func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
 	if target.hp <= 0 or (spec.get("harmful", false) and roll(target.stats.ten)):
 		return
 	var e := spec.duplicate(true)
+	e.origin = unit.skills[slot].title if unit.skills.has(slot) else id
+	var origin: String = e.origin
 	var stat = e.get("scaling", "mag" if e.type in ["magical", "heal", "hot"] else "attack")
 	var amount := roundi(e.get("amount", 0) + unit.stats[stat] * e.get("scale", 0))
 	if e.type != "stat":
@@ -132,7 +153,7 @@ func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
 	match e.type:
 		"physical", "magical":
 			if not roll(unit.stats.acc - target.stats.eva + rules.accuracy_bonus):
-				logged.emit(unit.hero.title + " missed")
+				logged.emit("%s · %s → %s missed" % [unit.hero.title, origin, target.hero.title])
 				return
 			var critical := roll(unit.stats.crit)
 			if critical:
@@ -144,26 +165,42 @@ func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
 					amount * (unit.stats.cdmg if critical else 1.0) - mitigation * rules.mitigation
 				)
 			)
-			hurt(unit, target, damage, slot)
+			hurt(unit, target, damage, slot, origin)
 		"heal":
-			heal(target, amount)
+			heal(target, amount, unit, origin)
 		"energy":
+			var previous = target.energy
 			target.energy = clampi(target.energy + amount, 0, ENERGY_CAP)
+			report(unit, target, origin, "%+d energy" % (target.energy - previous))
 		"initiative":
+			var previous = target.initiative
 			target.initiative = clampf(target.initiative + amount, 0, THRESHOLD - 0.001)
+			report(unit, target, origin, "%+.1f initiative" % (target.initiative - previous))
 		"remove":
 			for old in target.effects.duplicate():
 				if old.id == e.id and old.source == e.get("source", old.source):
+					report(unit, target, origin, "Removed " + old.id)
 					expire(target, old)
 		_:
 			if e.type == "aggro":
 				e.stat = "agr"
 			e.owner = units.find(unit)
 			if target.add(e, source, elapsed):
+				var tag = str(e.get("stat", e.type))
+				var shield = e.type == "shield"
+				report(
+					unit,
+					target,
+					origin,
+					("Shield +%d" % amount) if shield else "Applied " + tag,
+					("Shield +%d" % amount) if shield else ""
+				)
 				event("applied", target)
 
 
 func expire(target, e) -> void:
+	if e.has("owner") and not (e.type == "shield" and e.amount <= 0):
+		report(units[e.owner], target, e.get("origin", e.id), str(e.id) + " ended")
 	target.effects.erase(e)
 	target.recalculate()
 	event("removed", target)
@@ -171,23 +208,33 @@ func expire(target, e) -> void:
 		apply(units[e.owner], target, e.on_expire, e.id)
 
 
-func heal(target, amount: int) -> void:
+func heal(target, amount: int, source = null, origin := "Heal") -> void:
 	if target.hp <= 0:
 		return
 	var gain := clampi(amount, 0, target.stats.hp - target.hp)
 	if gain > 0:
 		target.hp += gain
 		changed.emit(elapsed, target, gain)
-		logged.emit("%s +%d HP" % [target.hero.title, gain])
+		report(source if source else target, target, origin, "+%d HP" % gain, "Heal +%d" % gain)
 		event("healed", target)
 
 
-func hurt(unit, target, damage: int, slot: String) -> void:
+func hurt(unit, target, damage: int, slot: String, origin := "Damage") -> void:
 	for e in target.effects.duplicate():
 		if e.type == "shield":
 			var absorbed := mini(damage, e.amount)
 			e.amount -= absorbed
 			damage -= absorbed
+			if absorbed > 0:
+				var ending := " · broke" if e.amount <= 0 else ""
+				var provider = units[e.owner] if e.has("owner") else target
+				report(
+					provider,
+					target,
+					e.get("origin", "Shield"),
+					"Shield absorbed %d from %s%s" % [absorbed, unit.hero.title, ending],
+					"Blocked %d%s" % [absorbed, ending]
+				)
 			if e.amount <= 0:
 				expire(target, e)
 	var before: float = float(target.hp) / target.stats.hp
@@ -197,7 +244,7 @@ func hurt(unit, target, damage: int, slot: String) -> void:
 		struck.emit(elapsed, unit, target, damage, slot != "basic")
 	else:
 		changed.emit(elapsed, target, -damage)
-	logged.emit("%s → %s  −%d HP" % [unit.hero.title, target.hero.title, damage])
+	logged.emit("%s · %s → %s  −%d HP" % [unit.hero.title, origin, target.hero.title, damage])
 	if damage > 0:
 		event("dealt", unit)
 		event("received", target)
@@ -235,9 +282,9 @@ func advance(delta: float) -> void:
 				if e.tick <= elapsed + EPS and e.tick <= e.end + EPS:
 					e.tick += maxf(0.01, e.get("interval", 1))
 					if e.type == "hot":
-						heal(unit, e.amount)
+						heal(unit, e.amount, units[e.owner], e.origin)
 					else:
-						hurt(units[e.owner], unit, e.amount, "")
+						hurt(units[e.owner], unit, e.amount, "", e.origin)
 				if e.end <= elapsed + EPS and unit.effects.has(e):
 					expire(unit, e)
 			if not pending.is_empty():

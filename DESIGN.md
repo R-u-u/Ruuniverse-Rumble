@@ -1,4 +1,4 @@
-# Ruuniverse Rumble · Build 3
+# Ruuniverse Rumble · Build 3.1
 
 ## Play
 
@@ -7,6 +7,37 @@
 3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Check the log for 21 damage against B1 if B1 is still alive. Alternatively, save 100 energy for Climax. Hover over either control for its requirements.
 4. Try **Pause**, **Resume** and the speed buttons. Pause freezes combat and disables specials. Restart clears the log and returns to a fresh running battle at 1×.
 5. Try a hands-off run at 4×. Expect defeat around 62.16 battle seconds. Restart and click specials as soon as they become available to win. The final result stays visible until restart. Press **F8** in the editor to stop.
+
+## Build 3.1 · Combat inspection
+
+Select any hero above the arena, including opponents, to pause and inspect them. Switch heroes without closing the panel. Close, press Escape or select the same hero again to restore the previous pause state. Restart starts a fresh battle. This panel only reads combat data.
+
+The panel shows all effective stats, current resources, shield capacity, five actions and active effects. CRIT, ACC, EVA and TEN are fractions. Last is the battle timestamp of a passive's most recent activation. Waiting means it has not triggered yet. An instant effect can finish before inspection. Ongoing effects show the provider, ability and time left, or Persistent if there is no expiry.
+
+The top controls show shield capacity separately from HP. Green positive numbers indicate healing and coral negative numbers indicate HP damage. Gold passive notices last 2.5 real seconds and healing or shield notices last 2 real seconds while combat runs, even at 4×. A newer notice of the same kind replaces the previous one. Pause and scroll the log for the full sequence. Startup events are replayed into the log when the UI connects. The arena still presents hit reactions 0.30 battle seconds after resolution.
+
+### Archetypes
+
+In data/roster.gd, pass a primary archetype and optional subtype (use an empty string for none) after the role and before rarity. ARCHETYPES describes each primary. Subtypes are free text. Every rarity uses the same labels. Neither field affects stats, equipment, actions, targeting or combat rules.
+
+| Primary | Function | Temporary examples |
+| --- | --- | --- |
+| Tank | Absorb, mitigate or redirect damage | A1 Tank (Shield) |
+| Assault | Direct damage | A2 Striker (Physical), B3 Assassin (Burst) |
+| Support | Healing, enhancement and sustain | B1 Healer (Healing), B2 Support (Enhancement) |
+| Utility | Afflictions, disruption, resource manipulation and control | A3 Mage (Affliction) for burn and slow |
+| Wildcard | Hybrid, adaptive or unconventional roles | No current example |
+
+### Reproduce the feedback
+
+Use 0.5× for easier observation. Times below are battle seconds. Restart between runs.
+
+1. **Opening passives.** Immediately inspect B1 Healer. Gift and B2's Inspire give B1 five energy each. Look for both sources at 0.00s in the log and 10 starting energy.
+2. **Conditional passive.** At about 4.2s, use A2 Striker's Pulse. Momentum adds five initiative. Check its gold notice, log entry and last activation time in A2's panel.
+3. **Shield and healing.** Restart. Use only A1 Tank's Guard break just after the third basic, around 9.1s. Inspect A1 for 10 shield. B3 hits at 10.81s for 14 before absorption. The shield blocks 10, breaks and 4 HP is lost. B2 deals another 9 at 10.87s.
+4. **Continue that run.** B1 falls through 35% HP around 13.89s. Recovery restores six HP at about 14.89, 15.89, 16.89 and 17.89s. Inspect B1 around 16.4s for the active heal and its remaining time. Switch to A1 to see the eight-point Brace shield triggered around 16.22s. Close the panel and check the four green Recovery entries for 24 HP total.
+
+Run `godot --headless -s tests/observability.gd` for automated checks of inspection and feedback, including this shield and healing sequence at all four speeds.
 
 ## Build 3 hero model
 

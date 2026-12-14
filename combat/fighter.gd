@@ -72,3 +72,14 @@ func remove(source: String, id: String = "") -> void:
 
 func has_status(id: String) -> bool:
 	return effects.any(func(e): return e.id == id)
+
+
+var activations := {}
+
+
+func shield() -> int:
+	var total := 0
+	for effect in effects:
+		if effect.type == "shield":
+			total += effect.amount
+	return total if hp > 0 else 0

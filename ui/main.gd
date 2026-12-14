@@ -123,14 +123,18 @@ func _ready() -> void:
 			else:
 				card.action = null
 			cards.append(card)
+	add_inspection()
 	restart()
 
 
 func restart() -> void:
+	close_inspector()
+	update_notices(10)
 	if field:
 		field.free()
 	field = arena_scene.instantiate()
 	add_child(field)
+	move_child(field, 0)
 	field.position.y = 76
 	battle = Battle.new(Roster.PARTIES)
 	field.bind(battle)
@@ -138,6 +142,9 @@ func restart() -> void:
 	battle.logged.connect(write_log)
 	history.clear()
 	write_log("Battle started")
+	battle.feedback.connect(on_feedback)
+	for entry in battle.opening:
+		on_feedback(entry)
 	set_rate(1.0)
 	refresh()
 
@@ -146,7 +153,14 @@ func write_log(message: String) -> void:
 	history.push_color(MUTED)
 	history.add_text("%06.2f s     " % battle.elapsed)
 	history.pop()
-	history.push_color(GOLD if "HP" not in message else Color.WHITE)
+	var color = Color.WHITE
+	if "Passive" in message:
+		color = GOLD
+	elif "Shield" in message:
+		color = BLUE
+	elif "+" in message and "HP" in message:
+		color = GREEN
+	history.push_color(color)
 	history.add_text(message + "\n")
 	history.pop()
 
@@ -170,6 +184,7 @@ func use_skill(index: int, slot := "catalyst") -> void:
 func _process(delta: float) -> void:
 	if battle.paused:
 		return
+	update_notices(delta)
 	if battle.winner != -1:
 		if field.clock < battle.elapsed + 1.2:
 			field.render_at(field.clock + delta * battle.rate)
@@ -184,7 +199,7 @@ func _process(delta: float) -> void:
 
 func refresh() -> void:
 	pause_button.text = "Resume" if battle.paused else "Pause"
-	pause_button.disabled = battle.winner != -1
+	pause_button.disabled = battle.winner != -1 or selected >= 0
 	var state := "Paused" if battle.paused else "In combat"
 	if battle.winner != -1:
 		state = "Victory" if battle.winner == 0 else "Defeat"
@@ -192,6 +207,13 @@ func refresh() -> void:
 	for i in cards.size():
 		var card: Dictionary = cards[i]
 		var unit := battle.units[i]
+		var hero = unit.hero
+		selectors[i].passive.visible = selected < 0
+		selectors[i].notice.visible = selected < 0
+		var capacity = "Shield %d" % unit.shield() if unit.hp else "Out"
+		selectors[i].button.text = (
+			"%s  %s  ·  %s\n%s" % [hero.title, hero.name, capacity, Inspect.classification(hero)]
+		)
 		if card.action:
 			card.hp.text = "%d / %d" % [unit.hp, unit.stats.hp] if unit.hp else "OUT"
 			card[0].value = 100.0 * unit.hp / unit.stats.hp
@@ -200,14 +222,23 @@ func refresh() -> void:
 			var active := PackedStringArray()
 			for e in unit.effects:
 				var sign_text := "−" if e.get("harmful", false) or e.type == "dot" else "+"
-				active.append("%s%s %.1fs" % [sign_text, e.id, maxf(0, e.end - battle.elapsed)])
+				active.append(
+					(
+						"%s%s %.1fs"
+						% [
+							sign_text,
+							("Shield %d" % e.amount) if e.type == "shield" else e.id,
+							maxf(0, e.end - battle.elapsed)
+						]
+					)
+				)
 			card.status.text = "  ".join(active) if unit.hp else "Defeated"
 			card.status.tooltip_text = card.status.text
 			var info := PackedStringArray([unit.hero.description])
 			for key in unit.KEYS:
 				info.append("%s   %.2f" % [key.to_upper(), unit.stats[key]])
 			for key in ["passive1", "passive2"]:
-				info.append(unit.skills[key].title + " · " + unit.skills[key].description)
+				info.append(unit.skills[key].title + " · " + Inspect.describe(unit.skills[key]))
 			card.tile.tooltip_text = "\n".join(info)
 			for slot in ["catalyst", "climax"]:
 				var skill: Dictionary = unit.skills[slot]
@@ -221,3 +252,102 @@ func refresh() -> void:
 				)
 				if not skill.condition.is_empty():
 					btn.tooltip_text += "\n" + str(skill.condition)
+
+
+const Inspect = preload("res://ui/inspection.gd")
+var selectors := []
+var inspector: Panel
+var heading: Label
+var details: RichTextLabel
+var selected := -1
+var was_paused := false
+
+
+func add_inspection() -> void:
+	for index in cards.size():
+		var width := 1086.0 / cards.size()
+		var x := 17 + width * index
+		var control := button(self, "", Rect2(x, 80, width - 7, 55), inspect.bind(index))
+		control.add_theme_font_size_override("font_size", 13)
+		control.tooltip_text = "Inspect hero and pause"
+		control.add_theme_color_override(
+			"font_color", BLUE if index < Roster.PARTIES[0].size() else RED
+		)
+		var passive := label(self, "", x, 138, 13, GOLD)
+		var notice := label(self, "", x, 158, 13, Color.WHITE)
+		for line in [passive, notice]:
+			line.add_theme_color_override("font_outline_color", INK)
+			line.add_theme_constant_override("outline_size", 5)
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			line.size = Vector2(width - 7, 20)
+		selectors.append(
+			{"button": control, "passive": passive, "notice": notice, "p_time": 0.0, "n_time": 0.0}
+		)
+	inspector = panel(Rect2(130, 143, 860, 400))
+	heading = label(inspector, "", 22, 15, 21, Color.WHITE)
+	button(inspector, "Close", Rect2(746, 12, 95, 34), close_inspector)
+	details = RichTextLabel.new()
+	details.bbcode_enabled = true
+	details.add_theme_font_size_override("normal_font_size", 16)
+	details.add_theme_constant_override("line_separation", 5)
+	place(inspector, details, Rect2(22, 58, 816, 329))
+	inspector.hide()
+
+
+func inspect(index: int) -> void:
+	if selected == index:
+		close_inspector()
+		return
+	if selected == -1:
+		was_paused = battle.paused
+	selected = index
+	battle.paused = true
+	var unit = battle.units[index]
+	var hero = unit.hero
+	heading.text = (
+		"%s   %s   %d★    /    %s"
+		% [hero.title, hero.name, hero.rarity, Inspect.classification(hero)]
+	)
+	details.text = Inspect.body(battle, unit)
+	details.scroll_to_line(0)
+	inspector.show()
+	refresh()
+
+
+func close_inspector() -> void:
+	if selected >= 0:
+		selected = -1
+		inspector.hide()
+		battle.paused = was_paused
+		refresh()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		close_inspector()
+
+
+func on_feedback(entry: Dictionary) -> void:
+	write_log(entry.line)
+	if entry.banner == "":
+		return
+	var item = selectors[entry.index]
+	if entry.banner.begins_with("Passive"):
+		item.passive.text = entry.banner
+		item.p_time = 2.5
+	else:
+		item.notice.text = entry.banner
+		item.notice.add_theme_color_override(
+			"font_color", GREEN if entry.banner.begins_with("Heal") else BLUE
+		)
+		item.n_time = 2.0
+
+
+func update_notices(delta: float) -> void:
+	for item in selectors:
+		item.p_time -= delta
+		item.n_time -= delta
+		if item.p_time <= 0:
+			item.passive.text = ""
+		if item.n_time <= 0:
+			item.notice.text = ""

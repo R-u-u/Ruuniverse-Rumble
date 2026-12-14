@@ -125,7 +125,15 @@ func _draw() -> void:
 	if not unit.effects.is_empty():
 		var marks := PackedStringArray()
 		for e in unit.effects:
-			marks.append(("−" if e.get("harmful", false) or e.type == "dot" else "+") + str(e.id))
+			if e.type == "shield":
+				marks.append("Shield %d" % e.amount)
+				continue
+			marks.append(
+				(
+					("−" if e.get("harmful", false) or e.type == "dot" else "+")
+					+ str({"hot": "Regen", "dot": "Burn"}.get(e.id, e.id))
+				)
+			)
 		draw_string(
 			ThemeDB.fallback_font, Vector2(-43, -110), " ".join(marks), 0, 125, 13, Color("ffdf91")
 		)

@@ -83,7 +83,7 @@ func on_strike(at: float, source, target, amount: int, special: bool) -> void:
 func number(amount: int, point: Vector2) -> Label:
 	var label := Label.new()
 	label.text = "%+d" % amount
-	label.add_theme_color_override("font_color", Color("6bffad") if amount > 0 else Color.WHITE)
+	label.add_theme_color_override("font_color", Color("64ffb3") if amount > 0 else Color("ffb09b"))
 	label.add_theme_color_override("font_outline_color", Color("15182e"))
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_font_size_override("font_size", 24)
@@ -121,8 +121,9 @@ func render_at(now: float) -> void:
 				):
 					offset += 1
 			event.anchor = event.point + Vector2(-18 + 32 * (offset % 2), -43 - 25 * offset)
-			number(-event.amount, event.anchor)
-			numbers.back().at = contact
+			if event.amount != 0:
+				number(-event.amount, event.anchor)
+				numbers.back().at = contact
 	sample_actors(now)
 	for item in numbers.duplicate():
 		var age: float = now - item.at
