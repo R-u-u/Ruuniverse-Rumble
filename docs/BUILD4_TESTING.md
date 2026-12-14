@@ -1,5 +1,7 @@
 # Build 4 manual acceptance
 
+**Build 4.1 navigation.** Start in the hub. To follow the battle steps, choose Combat Arena first. DEV · Profile also opens from the hub, where its return button reads Back to hub. Recovery and migration notices appear on the hub. Open the developer overlay to review the full profile.
+
 Use the standalone ZIP for your computer. Extract the whole folder first. On Windows double-click Rumble.exe. On Linux allow Rumble.x86_64 to run as a program and open it. Keep Rumble.pck beside it. Close the game with the window’s X so it can record playtime. Open only one copy at a time.
 
 **Use disposable test data.** Before testing, back up any existing profile. In the game choose **DEV · Profile → Open folder** and then close the game. Make a copy of the entire folder somewhere else. When a step asks you to replace a file, close the game first. In Windows Explorer enable **View → Show → File name extensions** so you can see the full names.
