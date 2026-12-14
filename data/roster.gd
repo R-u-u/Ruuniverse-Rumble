@@ -2,6 +2,13 @@ extends RefCounted
 
 const Skills = preload("res://data/abilities.gd")
 const Looks = preload("res://data/looks.gd")
+const ARCHETYPES = {
+	"Tank": "Absorbs, mitigates or redirects incoming damage.",
+	"Assault": "Deals direct damage.",
+	"Support": "Heals, enhances or sustains allies.",
+	"Utility": "Manipulates resources or controls the battlefield.",
+	"Wildcard": "Combines roles or adapts to unconventional situations."
+}
 const SELF = {"rule": "self"}
 const WEAK = {"side": "ally", "rule": "ratio"}
 const TEAM = {"side": "ally", "rule": "all"}
@@ -22,6 +29,8 @@ static var PARTIES := [
 		hero(
 			"A1",
 			"Tank",
+			"Tank",
+			"Shield",
 			3,
 			280,
 			17,
@@ -50,6 +59,8 @@ static var PARTIES := [
 		hero(
 			"A2",
 			"Striker",
+			"Assault",
+			"Physical",
 			2,
 			215,
 			16,
@@ -65,6 +76,8 @@ static var PARTIES := [
 		hero(
 			"A3",
 			"Mage",
+			"Utility",
+			"Affliction",
 			4,
 			235,
 			22,
@@ -82,6 +95,8 @@ static var PARTIES := [
 		hero(
 			"B1",
 			"Healer",
+			"Support",
+			"Healing",
 			3,
 			290,
 			18,
@@ -97,6 +112,8 @@ static var PARTIES := [
 		hero(
 			"B2",
 			"Support",
+			"Support",
+			"Enhancement",
 			2,
 			220,
 			17,
@@ -112,6 +129,8 @@ static var PARTIES := [
 		hero(
 			"B3",
 			"Assassin",
+			"Assault",
+			"Burst",
 			4,
 			240,
 			22,
@@ -129,7 +148,21 @@ static var PARTIES := [
 
 
 static func hero(
-	code, role, rarity, hp, atk, defense, speed, visual, basic, catalyst, first, second, climax
+	code,
+	role,
+	archetype,
+	subtype,
+	rarity,
+	hp,
+	atk,
+	defense,
+	speed,
+	visual,
+	basic,
+	catalyst,
+	first,
+	second,
+	climax
 ) -> Dictionary:
 	var id := "demo_" + str(code).to_lower()
 	var row := {
@@ -138,6 +171,8 @@ static func hero(
 		"name": role,
 		"description": "Temporary %s demonstration." % role,
 		"role": role,
+		"archetype": archetype,
+		"subtype": subtype,
 		"rarity": rarity,
 		"tags": [],
 		"growth": {"hp": 5, "attack": 1},
