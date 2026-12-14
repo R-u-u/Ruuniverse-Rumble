@@ -1,12 +1,22 @@
-# Ruuniverse Rumble · Build 4
+# Ruuniverse Rumble · Build 4.1
 
 ## Play
 
 1. Extract the full ZIP. Open Godot 4 (tested with 4.7.2 standard), choose **Import** and select the extracted project.godot.
-2. Open the project and press **F5**. Combat begins immediately. Blue units start on the left. Hover over a party card for stats. Green shows health, blue shows initiative and gold shows energy.
+2. Open the project and press **F5**. The hub loads your existing profile. Choose **Combat Arena** to start the encounter. The examples below use Tank, Striker and Mage in that order. Blue units start on the left. Hover over a party card for stats. Green shows health, blue shows initiative and gold shows energy.
 3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Check the log for 21 damage against B1 if B1 is still alive. Alternatively, save 100 energy for Climax. Hover over either control for its requirements.
 4. Try **Pause**, **Resume** and the speed buttons. Pause freezes combat and disables specials. Restart clears the log and returns to a fresh running battle at 1×.
 5. Try a hands-off run at 4×. Expect defeat around 62.16 battle seconds. Restart and click specials as soon as they become available to win. The final result stays visible until restart. Press **F8** in the editor to stop.
+
+## Preliminary hub and gameplay loop
+
+See the [ten Build 4.1 manual acceptance tests](docs/BUILD4_1_TESTING.md). This patch keeps schema 2 and the Build 4 file location. No profile conversion is required.
+
+- The launch scene is ui/hub.tscn. It reads PlayerSession.profile on entry and refreshes the name, balances and saved formation on return. Its two destinations are Party Management and Combat Arena. DEV · Profile is a separate developer overlay. Recovery notices remain visible in the hub.
+- ui/party.gd edits an ordered draft of owned instance IDs. Select a hero, then choose a slot. A reserve replaces its occupant. An active hero swaps with the occupant or moves to an empty slot. Remove clears a draft slot without deleting an owned record. All three positions must be filled before Save formation calls Profile.set_party. Returning with unsaved changes requires discard confirmation. Closing the application does not commit drafts.
+- Profile.owned_copy returns a detached hero adapter. Party inspection uses a fresh fighter for effective statistics and resolved abilities, without starting a Battle or triggering passives. ui/inspection.gd formats both previews and live combat. Only the arena shows transient combat resources, activation times and effects.
+- ui/main.tscn remains the single arena scene. Each entry uses the saved party and existing opponents. Abandon to hub exits immediately. Victory or defeat changes that button to Return to hub. The hub disables and frees the outgoing scene, including its local simulation and visual effects. There is no battle save, reward or encounter selection.
+- The formation is still three positions. A1 is forward, A2 is upper rear and A3 is lower rear. This is a provisional interface and does not add progression or other hub services.
 
 ## Persistent player state
 
@@ -132,10 +142,11 @@ godot --headless -s tests/presentation.gd
 godot --headless -s tests/systems.gd
 godot --headless -s tests/observability.gd
 godot --headless -s tests/persistence.gd
+godot --headless -s tests/loop.gd
 godot --headless --quit-after 10
 ```
 
-The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback and persistence. The last starts the main scene briefly. Neither should show errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
+The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback, persistence and the hub loop. The last starts the hub briefly. Check every command for script errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
 
 ## Arena and timing
 

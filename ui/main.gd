@@ -1,14 +1,10 @@
-extends Control
+extends "res://ui/screen.gd"
+
+signal return_requested
+var leave_button: Button
 
 const Battle = preload("res://combat/battle.gd")
 const Roster = preload("res://data/roster.gd")
-const BLUE = Color("66daff")
-const RED = Color("ff9382")
-const GOLD = Color("ffce73")
-const MUTED = Color("aec0d8")
-const GREEN = Color("64e3b2")
-const INK = Color("102032")
-
 var battle: Battle
 var cards := []
 var status: Label
@@ -16,50 +12,6 @@ var pause_button: Button
 var rates: Array[Button] = []
 var history: RichTextLabel
 var refresh_time := 0.0
-
-
-func box(color: Color, radius := 8) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(radius)
-	return style
-
-
-func place(parent: Control, node: Control, rect: Rect2) -> void:
-	parent.add_child(node)
-	node.position = rect.position
-	node.size = rect.size
-
-
-func panel(rect: Rect2) -> Panel:
-	var node := Panel.new()
-	node.add_theme_stylebox_override("panel", box(Color("19263b"), 14))
-	place(self, node, rect)
-	return node
-
-
-func label(parent: Control, title: String, x: int, y: int, size_px := 16, color := MUTED) -> Label:
-	var node := Label.new()
-	node.text = title
-	node.add_theme_font_size_override("font_size", size_px)
-	node.add_theme_color_override("font_color", color)
-	place(parent, node, Rect2(x, y, 0, 0))
-	return node
-
-
-func button(parent: Control, title: String, rect: Rect2, callback: Callable) -> Button:
-	var node := Button.new()
-	node.text = title
-	node.pressed.connect(callback)
-	node.add_theme_stylebox_override("normal", box(Color("304461")))
-	node.add_theme_stylebox_override("hover", box(Color("425c80")))
-	node.add_theme_stylebox_override("pressed", box(BLUE))
-	node.add_theme_stylebox_override("disabled", box(Color("23334c")))
-	node.add_theme_color_override("font_pressed_color", INK)
-	node.add_theme_color_override("font_disabled_color", MUTED)
-	place(parent, node, rect)
-	return node
-
 
 var field
 @export var arena_scene: PackedScene = preload("res://arena/field.tscn")
@@ -72,7 +24,10 @@ func _ready() -> void:
 	var session = get_node_or_null("/root/PlayerSession")
 	if session and not profile:
 		profile = session.profile
-	label(self, "Ruuniverse Rumble", 18, 23, 21, Color.WHITE)
+	if return_requested.has_connections():
+		leave_button = button(self, "Abandon to hub", Rect2(18, 20, 202, 40), return_requested.emit)
+	else:
+		label(self, "Ruuniverse Rumble", 18, 23, 21, Color.WHITE)
 	status = label(self, "", 357, 27, 17, GREEN)
 	pause_button = button(self, "Pause", Rect2(555, 20, 104, 40), toggle_pause)
 	button(self, "Restart", Rect2(669, 20, 104, 40), restart)
@@ -137,7 +92,12 @@ func _ready() -> void:
 		place(self, developer, Rect2(0, 0, 1120, 760))
 		developer.setup(self, profile)
 		developer.dismissed.connect(on_return)
-		if profile.files.locked or not profile.message in ["", "Created a new local profile."]:
+		if (
+			leave_button == null
+			and (
+				profile.files.locked or not profile.message in ["", "Created a new local profile."]
+			)
+		):
 			open_dev()
 
 
@@ -223,6 +183,8 @@ func _process(delta: float) -> void:
 
 
 func refresh() -> void:
+	if leave_button:
+		leave_button.text = "Return to hub" if battle.winner != -1 else "Abandon to hub"
 	pause_button.text = "Resume" if battle.paused else "Pause"
 	pause_button.disabled = battle.winner != -1 or selected >= 0
 	var state := "Paused" if battle.paused else "In combat"

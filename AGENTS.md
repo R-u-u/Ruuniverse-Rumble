@@ -20,3 +20,8 @@
 - Use PlayerSession.profile and its validated operations. Read snapshots and pass detached combat copies to battles. Never write runtime combat state to the profile.
 - Preserve stable definition IDs and instance IDs. For a schema change add an incremental migration, an older fixture and recovery tests. Never silently replace corrupt or newer saves.
 - Run tests/systems.gd, tests/observability.gd and tests/persistence.gd alongside the original suites. Use isolated test directories. Keep real profiles, backups and test output out of source control.
+
+## Hub and arena
+
+- Keep navigation independent of combat rules. Create a fresh arena per entry and release its temporary state on every exit.
+- Keep party drafts separate from saved instance IDs until a validated save succeeds. Run tests/loop.gd alongside the Build 4 suites for navigation and profile integration changes.

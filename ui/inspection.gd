@@ -52,15 +52,16 @@ static func describe(skill: Dictionary) -> String:
 
 static func body(battle, unit) -> String:
 	var lines := PackedStringArray()
-	(
-		lines
-		. append(
-			(
-				"[color=#77e8ff]HP %d / %d     Shield %d     Energy %d / 100     Initiative %.1f%%[/color]"
-				% [unit.hp, unit.stats.hp, unit.shield(), unit.energy, unit.initiative]
+	if battle:
+		(
+			lines
+			. append(
+				(
+					"[color=#77e8ff]HP %d / %d     Shield %d     Energy %d / 100     Initiative %.1f%%[/color]"
+					% [unit.hp, unit.stats.hp, unit.shield(), unit.energy, unit.initiative]
+				)
 			)
 		)
-	)
 	var values := PackedStringArray()
 	for i in unit.KEYS.size():
 		values.append("%s  %s" % [LABELS[i], String.num(unit.stats[unit.KEYS[i]], 2)])
@@ -77,14 +78,17 @@ static func body(battle, unit) -> String:
 			text = effect_text(skill.effects[0]) + " at full initiative"
 		elif slot.begins_with("passive"):
 			text = describe(skill)
-			text += (
-				"  [color=#91e8bd]Last %.2fs[/color]" % unit.activations[slot]
-				if unit.activations.has(slot)
-				else "  ·  Waiting"
-			)
+			if battle:
+				text += (
+					"  [color=#91e8bd]Last %.2fs[/color]" % unit.activations[slot]
+					if unit.activations.has(slot)
+					else "  ·  Waiting"
+				)
 		var title = labels[i] + (" · " + skill.title if i else "")
 		lines.append("[color=#ffd485]%s[/color]    %s" % [title, text])
 		i += 1
+	if not battle:
+		return "\n".join(lines)
 	lines.append("\n[color=#77e8ff]ACTIVE EFFECTS[/color]")
 	if unit.hp <= 0 or unit.effects.is_empty():
 		lines.append("None")
