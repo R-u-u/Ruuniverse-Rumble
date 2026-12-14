@@ -25,3 +25,5 @@
 
 - Keep navigation independent of combat rules. Create a fresh arena per entry and release its temporary state on every exit.
 - Keep party drafts separate from saved instance IDs until a validated save succeeds. Run tests/loop.gd alongside the Build 4 suites for navigation and profile integration changes.
+- Add approved destinations through the hub route list. Keep developer operations separate. Reuse ui/management.gd for collection screens and ui/hero_browser.gd for owned hero previews. Keep progression fields and inventory read-only until separately approved.
+- Preserve saved IDs and optional metadata. Test empty, filtered and long collections using isolated fixtures. Run tests/management.gd and tests/vitals.gd with the other regression suites.
