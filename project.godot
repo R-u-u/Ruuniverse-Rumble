@@ -1,11 +1,12 @@
 config_version=5
 [application]
-config/name="Combat Sandbox"
+config/name="Ruuniverse Rumble"
 run/main_scene="res://ui/main.tscn"
 [display]
 window/size/viewport_width=1120
 window/size/viewport_height=760
 window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.04,0.065,0.11,1)

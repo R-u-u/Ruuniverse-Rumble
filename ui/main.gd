@@ -2,7 +2,6 @@ extends Control
 
 const Battle = preload("res://combat/battle.gd")
 const Roster = preload("res://data/roster.gd")
-const Avatar = preload("res://ui/avatar.gd")
 const BLUE = Color("66daff")
 const RED = Color("ff9382")
 const GOLD = Color("ffce73")
@@ -56,67 +55,59 @@ func button(parent: Control, title: String, rect: Rect2, callback: Callable) -> 
 	place(parent, node, rect)
 	return node
 
-func bar(parent: Control, y: int, color: Color) -> ProgressBar:
-	var node := ProgressBar.new()
-	node.show_percentage = false
-	node.step = 0
-	node.add_theme_stylebox_override("background", box(Color("0d1626"), 4))
-	node.add_theme_stylebox_override("fill", box(color, 4))
-	place(parent, node, Rect2(198,y,162,9))
-	return node
+var field
+@export var arena_scene: PackedScene = preload("res://arena/field.tscn")
 
 func _ready() -> void:
-	label(self, "Combat sandbox", 32,20,28,Color.WHITE)
-	status = label(self,"",305,27,19,GREEN)
+	label(self, "Ruuniverse Rumble", 32,20,28,Color.WHITE)
+	status = label(self,"",330,27,19,GREEN)
 	pause_button = button(self,"Pause",Rect2(555,20,104,40),toggle_pause)
 	button(self,"Restart",Rect2(669,20,104,40),restart)
 	for rate in [0.5,1.0,2.0,4.0]:
 		var node := button(self,String.num(rate) + "×",Rect2(800+73*rates.size(),20,66,40),set_rate.bind(rate))
 		node.toggle_mode = true
 		rates.append(node)
-	label(self,"YOUR PARTY",32,84,16,BLUE)
-	label(self,"OPPOSITION",570,84,16,RED)
-	for side in 2:
-		for slot in 3:
-			make_card(side, slot)
-	var footer := panel(Rect2(32,555,1056,181))
-	label(footer,"COMBAT LOG",20,13,15,Color.WHITE)
-	label(footer,"Specials light up when ready. Click to spend energy.",595,13,15)
+	var footer := panel(Rect2(794,564,308,178))
+	label(footer,"COMBAT LOG",14,10,14,GOLD)
 	history = RichTextLabel.new()
 	history.scroll_following = true
-	history.add_theme_font_size_override("normal_font_size",15)
-	place(footer,history,Rect2(20,43,1016,126))
+	history.add_theme_font_size_override("normal_font_size",13)
+	place(footer,history,Rect2(14,37,284,128))
+	for side in Roster.PARTIES:
+		for stats in side:
+			var card := {}
+			if stats.has("skill"):
+				var width := 768.0/Roster.PARTIES[0].size()
+				var tile := panel(Rect2(18+cards.size()*width,564,width-8,178))
+				label(tile,stats.title,12,8,20,BLUE)
+				card.hp = label(tile,"",48,13,13,Color.WHITE)
+				tile.tooltip_text = "Attack %d   Defense %d   Speed %d" % [stats.attack,stats.defense,stats.speed]
+				card.energy = label(tile,"",12,78,13,GOLD)
+				for i in 3:
+					var bar := ProgressBar.new()
+					bar.show_percentage = false
+					bar.step = 0
+					bar.add_theme_stylebox_override("background",box(INK,4))
+					bar.add_theme_stylebox_override("fill",box([GREEN,BLUE,GOLD][i],4))
+					place(tile,bar,Rect2(12,[43,62,101][i],width-32,9))
+					card[i] = bar
+				card.action = button(tile,"%s  ·  %d" % [stats.skill.title,stats.skill.cost],Rect2(10,122,width-28,44),use_skill.bind(cards.size()))
+				card.action.add_theme_stylebox_override("normal",box(GOLD))
+				card.action.add_theme_color_override("font_color",INK)
+			else:
+				card.action = null
+			cards.append(card)
 	restart()
 
-func make_card(side: int, slot: int) -> void:
-	var card := panel(Rect2(32+538*side,116+146*slot,518,134))
-	var stats: Dictionary = Roster.PARTIES[side][slot]
-	var color := BLUE if side == 0 else RED
-	var avatar := Avatar.new()
-	avatar.tint = color
-	avatar.slot = slot+1
-	place(card,avatar,Rect2(16,29,72,72))
-	label(card,stats.title,105,10,21,color)
-	label(card,"ATK  %d      DEF  %d      SPD  %d" % [stats.attack,stats.defense,stats.speed],164,15,14)
-	label(card,"Health",105,44,14)
-	label(card,"Initiative",105,71,14)
-	var energy_text := label(card,"Energy",105,98,14)
-	var action: Button
-	if stats.has("skill"):
-		action = button(card,"%s\n%d energy" % [stats.skill.title,stats.skill.cost],
-			Rect2(382,42,118,71),use_skill.bind(cards.size()))
-		action.add_theme_stylebox_override("normal",box(GOLD))
-		action.add_theme_color_override("font_color",INK)
-	else:
-		label(card,"Basic only",407,68,14)
-	var hp := bar(card,50,GREEN)
-	hp.max_value = stats.hp
-	hp.size.x = 77
-	cards.append({"panel":card,"hp":hp,"value":label(card,"",281,44,13,Color.WHITE),
-		"initiative":bar(card,77,color),"energy_text":energy_text,"energy":bar(card,104,GOLD),"action":action})
-
 func restart() -> void:
+	if field:
+		field.free()
+	field = arena_scene.instantiate()
+	add_child(field)
+	field.position.y = 76
 	battle = Battle.new(Roster.PARTIES)
+	field.bind(battle)
+	field.render_at(0)
 	battle.logged.connect(write_log)
 	history.clear()
 	write_log("Battle started")
@@ -145,9 +136,14 @@ func use_skill(index: int) -> void:
 	refresh()
 
 func _process(delta: float) -> void:
-	if battle.paused or battle.winner != -1:
+	if battle.paused:
+		return
+	if battle.winner != -1:
+		if field.clock < battle.elapsed+1.2:
+			field.render_at(field.clock+delta*battle.rate)
 		return
 	battle.advance(delta)
+	field.render_at(battle.elapsed)
 	refresh_time += delta
 	if refresh_time >= 0.05 or battle.winner != -1:
 		refresh_time = 0
@@ -163,11 +159,10 @@ func refresh() -> void:
 	for i in cards.size():
 		var card: Dictionary = cards[i]
 		var unit := battle.units[i]
-		card.panel.modulate = Color.WHITE if unit.hp else Color("8993a6")
-		card.hp.value = unit.hp
-		card.value.text = "%d / %d" % [unit.hp,unit.stats.hp] if unit.hp else "OUT"
-		card.initiative.value = unit.initiative
-		card.energy.value = unit.energy
-		card.energy_text.text = "Energy  %d" % unit.energy
 		if card.action:
+			card.hp.text = "%d / %d" % [unit.hp,unit.stats.hp] if unit.hp else "OUT"
+			card[0].value = 100.0*unit.hp/unit.stats.hp
+			card[1].value = unit.initiative
+			card.energy.text = "Energy   %d" % unit.energy
+			card[2].value = unit.energy
 			card.action.disabled = not battle.can_cast(unit)

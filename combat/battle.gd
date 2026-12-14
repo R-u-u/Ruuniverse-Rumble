@@ -1,6 +1,7 @@
 extends RefCounted
 
 signal logged(message: String)
+signal struck(at: float, source: Fighter, target: Fighter, amount: int, special: bool)
 
 const THRESHOLD = 100.0
 const ENERGY_GAIN = 20
@@ -60,15 +61,16 @@ func cast(unit: Fighter) -> void:
 	if can_cast(unit) and units.has(unit):
 		var skill: Dictionary = unit.stats.skill
 		unit.energy -= skill.cost
-		_hit(unit, skill.title, skill.power)
+		_hit(unit, skill.title, skill.power, true)
 
-func _hit(source: Fighter, action: String, power: float) -> void:
+func _hit(source: Fighter, action: String, power: float, special := false) -> void:
 	for target in units:
 		if target.side == source.side or target.hp == 0:
 			continue
 		var damage := maxi(1, roundi(source.stats.attack * power) - target.stats.defense)
 		damage = mini(damage, target.hp)
 		target.hp -= damage
+		struck.emit(elapsed, source, target, damage, special)
 		logged.emit("%s   %s   →   %s      −%d HP" % [
 			source.stats.title, action, target.stats.title, damage])
 		if target.hp == 0:

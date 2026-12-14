@@ -6,3 +6,10 @@
 - Keep simulation deterministic and independent of rendering, wall time and scene nodes. Prefer one battle clock, bounded UI updates and event-driven logging. Avoid per-character processing loops and unnecessary dependencies.
 - Update DESIGN.md when rules or controls change. Add regression checks for changed behavior. Run the headless tests and launch smoke check documented there. Inspect output for script errors even on a successful exit. Report unverified behavior.
 - Exclude generated .godot caches and local exports from source distributions.
+
+## Battle presentation
+
+- Keep simulation events one-way. Never wait for motion, callbacks or collisions to resolve attacks. Preserve exact battle timestamps and snapshot applied results.
+- Keep actor visuals, environments and effect adapters in arena/. Use foot origins, mirrored slots and Y sorting. Select artwork in data/looks.gd. Maintain the pose and sample contracts in DESIGN.md.
+- Sample movement and effects on the shared battle clock. Keep overlapping actions independent. Test pause, speed changes, simultaneous hits, defeat and restart.
+- Run tests/presentation.gd as well as the original tests. Keep generated desktop binaries out of the source branch.
