@@ -1,4 +1,4 @@
-# Ruuniverse Rumble · Build 3.1
+# Ruuniverse Rumble · Build 4
 
 ## Play
 
@@ -7,6 +7,28 @@
 3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Check the log for 21 damage against B1 if B1 is still alive. Alternatively, save 100 energy for Climax. Hover over either control for its requirements.
 4. Try **Pause**, **Resume** and the speed buttons. Pause freezes combat and disables specials. Restart clears the log and returns to a fresh running battle at 1×.
 5. Try a hands-off run at 4×. Expect defeat around 62.16 battle seconds. Restart and click specials as soon as they become available to win. The final result stays visible until restart. Press **F8** in the editor to stop.
+
+## Persistent player state
+
+See [the ten manual acceptance tests](docs/BUILD4_TESTING.md) and [a complete example save](docs/samples/example-v2.json). The developer-only panel pauses the arena. Applying a party, loading a profile or resetting starts a fresh battle on return. Other edits resume the existing battle. Dropdowns are pending until Apply party. The snapshot updates when opened or after an operation.
+
+### Ownership and boundaries
+
+- The PlayerSession autoload in player/session.gd owns one local Profile independently of scenes. Use PlayerSession.profile from game services. Script-based tests inject a profile in an isolated directory. The combat simulation has no file access.
+- player/schema.gd supplies the starter fixture and validates data. One local random 128-bit profile ID, UTC timestamps and elapsed session milliseconds are stored. Time includes pauses and developer inspection. No offline time is counted. A normal shutdown or successful change records time since the last save.
+- The six disposable definitions remain immutable in data/roster.gd. The heroes dictionary keys are stable instance IDs scoped to this profile. Multiple keys may refer to the same definition. Starter keys are deterministic. Each record stores definition ID, level, Prestige, ability levels, equipment references, skin, unlock flag, acquisition time and source. There is no acquisition or upgrade loop.
+- The ordered party array holds distinct unlocked instance IDs. Index zero is formation slot A1. The validator currently requires three. For five, configure PARTY_SIZE, migrate existing three-slot selections and extend the development controls and HUD. The storage model already accepts an ordered list. A transient read-only template view supplies the A-slot label so a player Healer and enemy Healer have distinct labels. Combat gets fresh Owned adapters and Fighters. Damage, active effects and resource meters never enter the profile.
+- Currency fixtures start at zero. Use balance, affordable, credit and debit. Transactions require a known currency and a positive integer. Counts and balances are limited to 2^53−1 for JSON number safety. Inventory uses count_stack, add_stack and remove_stack, plus add_unique, unique_item, unique_ids and remove_unique. Use unique_ids(item).size() for unique counts. Only explicit metadata is stored. No gear effects or rolls are applied. campaign remains empty.
+
+### Save protocol
+
+The local file is user://profile.json. A candidate is copied, validated and serialized as readable JSON. Successful commits replace the in-memory state only after the disk write succeeds. Call snapshot() to read an independent copy. Avoid touching the internal dictionary. The writer checks the loaded file fingerprint, stages and verifies each file beside its destination, rotates the previous valid primary to profile.json.bak and renames the staged primary into place. A failed staging operation leaves the primary intact. Temporary files are never loaded as profiles.
+
+On first launch both files must be absent for automatic starter creation. If the primary is missing or invalid and a valid backup exists, the game restores the backup. Existing invalid bytes are copied to a unique .preserved-… file first. A newer primary schema, unreadable file or lack of any valid recovery copy puts the profile in protected mode. The panel displays a diagnostic and shows temporary or last-loaded data. Reload after restoring files, or explicitly confirm a reset to archive existing files and start over. Archived files are retained until manually removed.
+
+Schema 2 is the first shipped persistent format. The synthetic schema 1 example uses playtime_seconds. The decoder converts it to playtime_ms, validates the entire result and preserves the previous valid version during migration. Add future migrations one version at a time in Schema.decode and test older fixtures. Future schema numbers must never be downgraded automatically.
+
+This is a local single-writer design. The fingerprint check detects intervening changes but does not lock concurrent processes. Use one game instance at a time. Validation cannot detect every semantically valid edit or guarantee recovery from device failure. A forced termination may lose playtime since the most recent commit.
 
 ## Build 3.1 · Combat inspection
 
@@ -41,7 +63,7 @@ Run `godot --headless -s tests/observability.gd` for automated checks of inspect
 
 ## Build 3 hero model
 
-All six heroes are disposable test fixtures. The allied Tank, Striker (physical damage) and Mage face a Healer, Support and Assassin. Both sides use basics and passives. Only the allied side has manual controls. To try the other three manually, swap the two party arrays in data/roster.gd for a local playtest and restore their order before regression tests.
+All six heroes are disposable test fixtures. The allied Tank, Striker (physical damage) and Mage face a Healer, Support and Assassin. Both sides use basics and passives. Only the allied side has manual controls. Use DEV · Profile to place any of the six in an allied slot.
 
 | Layer | Responsibility |
 | --- | --- |
@@ -50,7 +72,7 @@ All six heroes are disposable test fixtures. The allied Tank, Striker (physical 
 | combat/fighter.gd | One battle only. Owns resolved abilities, effective stats, current HP, initiative, energy, cooldown timestamps and active effects. |
 | combat/battle.gd | Advances combat, selects targets through combat/targets.gd, applies effects and dispatches passive reactions. |
 
-Growth (+5 HP and +1 ATK per level in the demo) and milestone maps are metadata only. No upgrades, unlocks, persistence or economy run in this build.
+Growth (+5 HP and +1 ATK per level in the demo) and milestone maps are metadata only. Build 4 persists these hero records without enabling upgrades, unlocks or an economy.
 
 ### Add a hero
 
@@ -108,10 +130,12 @@ From the extracted project directory with Godot on your command path, run
 godot --headless --script tests/run.gd
 godot --headless -s tests/presentation.gd
 godot --headless -s tests/systems.gd
+godot --headless -s tests/observability.gd
+godot --headless -s tests/persistence.gd
 godot --headless --quit-after 10
 ```
 
-The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The next two check presentation and combat systems. The last starts the main scene briefly. Neither should show errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
+The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback and persistence. The last starts the main scene briefly. Neither should show errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
 
 ## Arena and timing
 

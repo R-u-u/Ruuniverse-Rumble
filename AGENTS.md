@@ -14,3 +14,9 @@
 - Keep actor visuals, environments and effect adapters in arena/. Use foot origins, mirrored slots and Y sorting. Select artwork in data/looks.gd. Maintain the pose and sample contracts in DESIGN.md.
 - Sample movement and effects on the shared battle clock. Keep overlapping actions independent. Test pause, speed changes, simultaneous hits, defeat and restart.
 - Run tests/presentation.gd as well as the original tests. Keep generated desktop binaries out of the source branch.
+
+## Local player state
+
+- Use PlayerSession.profile and its validated operations. Read snapshots and pass detached combat copies to battles. Never write runtime combat state to the profile.
+- Preserve stable definition IDs and instance IDs. For a schema change add an incremental migration, an older fixture and recovery tests. Never silently replace corrupt or newer saves.
+- Run tests/systems.gd, tests/observability.gd and tests/persistence.gd alongside the original suites. Use isolated test directories. Keep real profiles, backups and test output out of source control.
