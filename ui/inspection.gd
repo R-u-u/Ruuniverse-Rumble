@@ -57,8 +57,15 @@ static func body(battle, unit) -> String:
 			lines
 			. append(
 				(
-					"[color=#77e8ff]HP %d / %d     Shield %d     Energy %d / 100     Initiative %.1f%%[/color]"
-					% [unit.hp, unit.stats.hp, unit.shield(), unit.energy, unit.initiative]
+					"[color=#77e8ff]HP %d / %d     Shield %d / %d     Energy %d / 100     Initiative %.1f%%[/color]"
+					% [
+						unit.hp,
+						unit.stats.hp,
+						unit.shield(),
+						unit.shield_cap(),
+						unit.energy,
+						unit.initiative
+					]
 				)
 			)
 		)

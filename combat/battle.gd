@@ -2,6 +2,7 @@ extends RefCounted
 
 signal action_started(at: float, source: Fighter, target: Fighter, slot: String)
 signal feedback(entry: Dictionary)
+signal blocked(at: float, target: Fighter, amount: int)
 signal logged(message: String)
 signal struck(at: float, source: Fighter, target: Fighter, amount: int, special: bool)
 signal changed(at: float, target: Fighter, amount: int)
@@ -188,6 +189,8 @@ func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
 			if target.add(e, source, elapsed):
 				var tag = str(e.get("stat", e.type))
 				var shield = e.type == "shield"
+				if shield:
+					amount = target.effects.back().amount
 				report(
 					unit,
 					target,
@@ -220,8 +223,9 @@ func heal(target, amount: int, source = null, origin := "Heal") -> void:
 
 
 func hurt(unit, target, damage: int, slot: String, origin := "Damage") -> void:
+	var incoming := damage
 	for e in target.effects.duplicate():
-		if e.type == "shield":
+		if e.type == "shield" and target.effects.has(e):
 			var absorbed := mini(damage, e.amount)
 			e.amount -= absorbed
 			damage -= absorbed
@@ -237,6 +241,8 @@ func hurt(unit, target, damage: int, slot: String, origin := "Damage") -> void:
 				)
 			if e.amount <= 0:
 				expire(target, e)
+	if incoming > damage:
+		blocked.emit(elapsed, target, incoming - damage)
 	var before: float = float(target.hp) / target.stats.hp
 	damage = mini(target.hp, damage)
 	target.hp -= damage
@@ -244,7 +250,10 @@ func hurt(unit, target, damage: int, slot: String, origin := "Damage") -> void:
 		struck.emit(elapsed, unit, target, damage, slot != "basic")
 	else:
 		changed.emit(elapsed, target, -damage)
-	logged.emit("%s · %s → %s  −%d HP" % [unit.hero.title, origin, target.hero.title, damage])
+	if damage > 0:
+		logged.emit("%s · %s → %s  −%d HP" % [unit.hero.title, origin, target.hero.title, damage])
+	else:
+		logged.emit("%s · %s → %s  Blocked" % [unit.hero.title, origin, target.hero.title])
 	if damage > 0:
 		event("dealt", unit)
 		event("received", target)

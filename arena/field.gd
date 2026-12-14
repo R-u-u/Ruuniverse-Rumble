@@ -27,6 +27,16 @@ func bind(battle) -> void:
 	battle.action_started.connect(on_action)
 	battle.struck.connect(on_strike)
 	battle.changed.connect(on_change)
+	battle.blocked.connect(on_block)
+
+
+func on_block(at: float, target, amount: int) -> void:
+	render_at(at)
+	var actor = actors[target]
+	var tag := number(0, actor.position + Vector2(-145, -66))
+	tag.text = "Block %d" % amount
+	tag.add_theme_font_size_override("font_size", 18)
+	tag.add_theme_color_override("font_color", Color("88c8ff"))
 
 
 func on_action(at: float, source, target, slot: String) -> void:
@@ -44,7 +54,7 @@ func on_change(at: float, target, amount: int) -> void:
 		{
 			"at": at,
 			"victim": actor,
-			"hp": target.hp,
+			"lethal": target.hp == 0,
 			"amount": -amount,
 			"mode": "change",
 			"landed": false,
@@ -69,7 +79,7 @@ func on_strike(at: float, source, target, amount: int, special: bool) -> void:
 			"at": at,
 			"actor": actor,
 			"victim": victim,
-			"hp": target.hp,
+			"lethal": target.hp == 0,
 			"amount": amount,
 			"mode": mode,
 			"fx": fx,
@@ -106,10 +116,8 @@ func render_at(now: float) -> void:
 		if not event.landed and now >= contact:
 			sample_actors(contact)
 			event.landed = true
-			if event.amount < 0:
-				event.victim.displayed_hp = event.hp
-			else:
-				event.victim.impact(contact, event.hp)
+			if event.amount > 0:
+				event.victim.impact(contact, event.lethal)
 			event.point = event.victim.position + Vector2(0, -40)
 			var offset := 0
 			for other in effects:
@@ -120,7 +128,7 @@ func render_at(now: float) -> void:
 					and contact - other.at - CONTACT < 0.45
 				):
 					offset += 1
-			event.anchor = event.point + Vector2(-18 + 32 * (offset % 2), -43 - 25 * offset)
+			event.anchor = event.point + Vector2(68, -43 - 29 * offset)
 			if event.amount != 0:
 				number(-event.amount, event.anchor)
 				numbers.back().at = contact

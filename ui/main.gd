@@ -55,12 +55,15 @@ func _ready() -> void:
 				card.nameplate = label(
 					tile, "%s  %s  %d★" % [stats.title, stats.name, stats.rarity], 10, 4, 15, BLUE
 				)
-				card.hp = label(tile, "", 165, 5, 13, Color.WHITE)
+				card.hp = label(tile, "", 135, 5, 13, Color.WHITE)
+				card.hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				card.hp.size.x = width - 153
+				card.shield = label(tile, "", 10, 81, 13, Color("88c8ff"))
 				card.tile = tile
 				card.energy = label(tile, "", 10, 53, 13, GOLD)
-				card.status = label(tile, "", 10, 82, 12, MUTED)
+				card.status = label(tile, "", 114, 82, 12, MUTED)
 				card.status.clip_text = true
-				card.status.size = Vector2(width - 28, 19)
+				card.status.size = Vector2(width - 132, 19)
 				for i in 3:
 					var bar := ProgressBar.new()
 					bar.show_percentage = false
@@ -123,6 +126,9 @@ func restart() -> void:
 	field.position.y = 76
 	battle = Battle.new([profile.combat_party(), Roster.PARTIES[1]] if profile else Roster.PARTIES)
 	field.bind(battle)
+	for i in battle.units.size():
+		battle.units[i].vitals_changed.connect(sync_vitals.bind(i))
+		sync_vitals(i)
 	field.render_at(0)
 	battle.logged.connect(write_log)
 	history.clear()
@@ -182,6 +188,24 @@ func _process(delta: float) -> void:
 		refresh()
 
 
+# Vitals change immediately, independent of HUD polling and animation contact.
+func sync_vitals(index: int) -> void:
+	var unit := battle.units[index]
+	var hero = unit.hero
+	var card: Dictionary = cards[index]
+	var capacity := "Shield %d" % unit.shield()
+	selectors[index].button.text = (
+		"%s  %s  ·  %s\n%s"
+		% [hero.title, hero.name, capacity if unit.hp else "Out", Inspect.classification(hero)]
+	)
+	if card.action:
+		card.hp.text = "%d / %d" % [unit.hp, unit.stats.hp] if unit.hp else "OUT"
+		card[0].value = 100.0 * unit.hp_fraction()
+		card.shield.text = capacity
+	if selected == index:
+		details.text = Inspect.body(battle, unit)
+
+
 func refresh() -> void:
 	if leave_button:
 		leave_button.text = "Return to hub" if battle.winner != -1 else "Abandon to hub"
@@ -197,29 +221,17 @@ func refresh() -> void:
 		var hero = unit.hero
 		selectors[i].passive.visible = selected < 0
 		selectors[i].notice.visible = selected < 0
-		var capacity = "Shield %d" % unit.shield() if unit.hp else "Out"
-		selectors[i].button.text = (
-			"%s  %s  ·  %s\n%s" % [hero.title, hero.name, capacity, Inspect.classification(hero)]
-		)
 		if card.action:
 			card.nameplate.text = "%s  %s  %d★" % [hero.title, hero.name, hero.rarity]
-			card.hp.text = "%d / %d" % [unit.hp, unit.stats.hp] if unit.hp else "OUT"
-			card[0].value = 100.0 * unit.hp / unit.stats.hp
 			card[1].value = unit.initiative
 			card.energy.text = "Energy %d/100      Initiative %d%%" % [unit.energy, unit.initiative]
 			var active := PackedStringArray()
 			for e in unit.effects:
+				if e.type == "shield":
+					continue
 				var sign_text := "−" if e.get("harmful", false) or e.type == "dot" else "+"
-				active.append(
-					(
-						"%s%s %.1fs"
-						% [
-							sign_text,
-							("Shield %d" % e.amount) if e.type == "shield" else e.id,
-							maxf(0, e.end - battle.elapsed)
-						]
-					)
-				)
+				var remaining = "" if is_inf(e.end) else " %.1fs" % maxf(0, e.end - battle.elapsed)
+				active.append(sign_text + str(e.id) + remaining)
 			card.status.text = "  ".join(active) if unit.hp else "Defeated"
 			card.status.tooltip_text = card.status.text
 			var info := PackedStringArray([unit.hero.description])
