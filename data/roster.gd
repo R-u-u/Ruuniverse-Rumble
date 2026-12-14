@@ -2,17 +2,196 @@ extends RefCounted
 
 const Skills = preload("res://data/abilities.gd")
 const Looks = preload("res://data/looks.gd")
+const SELF = {"rule": "self"}
+const WEAK = {"side": "ally", "rule": "ratio"}
+const TEAM = {"side": "ally", "rule": "all"}
+const BASIC = {"type": "physical", "scale": 1.0}
+const WARD = {"type": "shield", "amount": 8, "duration": 5}
+const MEND = {"type": "heal", "amount": 9}
+const FOCUS = {"type": "energy", "amount": 5}
+const BURN = {"type": "dot", "amount": 4, "duration": 3, "interval": 1, "harmful": true}
+const HASTE = {"type": "stat", "stat": "speed", "percent": 0.15, "duration": 4}
+const SLOW = {"type": "stat", "stat": "speed", "percent": -0.12, "duration": 3, "harmful": true}
+const MAGIC = {"type": "magical", "scale": 2.5}
+const BURST = {"type": "physical", "scale": 2.5}
+const FINISH = {"type": "physical", "scale": 4.0}
+const HOT = {"type": "hot", "amount": 6, "duration": 4, "interval": 1}
 
-# Each row is one slot. Opponents use basic attacks only.
-const PARTIES = [
+static var PARTIES := [
 	[
-		{"title":"A1", "hp":280, "attack":17, "defense":8, "speed":33, "skill":Skills.BURST},
-		{"visual": Looks.RANGED, "title":"A2", "hp":215, "attack":16, "defense":5, "speed":48, "skill":Skills.PULSE},
-		{"visual": Looks.LIGHT, "title":"A3", "hp":235, "attack":22, "defense":6, "speed":36, "skill":Skills.BURST},
+		hero(
+			"A1",
+			"Tank",
+			3,
+			280,
+			17,
+			8,
+			33,
+			{},
+			BASIC,
+			[
+				"Guard break",
+				"Strike and shield self.",
+				60,
+				[BURST, {"type": "shield", "amount": 10, "duration": 4, "target": SELF}]
+			],
+			["Brace", "threshold", WARD, SELF],
+			["Resolve", "ally_defeat", FOCUS, SELF],
+			[
+				"Bulwark",
+				"Shield the party and raise own aggro.",
+				[
+					{"type": "shield", "duration": 8, "amount": 44},
+					{"type": "aggro", "amount": 20, "duration": 8, "target": SELF}
+				],
+				TEAM
+			]
+		),
+		hero(
+			"A2",
+			"Striker",
+			2,
+			215,
+			16,
+			5,
+			48,
+			Looks.RANGED,
+			BASIC,
+			["Pulse", "Deal 1.8× physical damage.", 40, [{"type": "physical", "scale": 1.8}]],
+			["Momentum", "activation", {"type": "initiative", "amount": 5}, SELF],
+			["Rush", "enemy_defeat", HASTE, SELF],
+			["Volley", "Hit every enemy.", [BURST], {"rule": "all"}]
+		),
+		hero(
+			"A3",
+			"Mage",
+			4,
+			235,
+			22,
+			6,
+			36,
+			Looks.RANGED,
+			{"type": "magical", "scale": 1.0},
+			["Flare", "Deal magic damage and burn.", 60, [MAGIC, BURN]],
+			["Charge", "ally_defeat", FOCUS, SELF],
+			["Chill", "activation", SLOW, {}],
+			["Storm", "Damage and slow every enemy.", [MAGIC, SLOW], {"rule": "all"}]
+		)
 	],
 	[
-		{"title":"B1", "hp":290, "attack":18, "defense":8, "speed":34},
-		{"visual": Looks.RANGED, "title":"B2", "hp":220, "attack":17, "defense":5, "speed":46},
-		{"visual": Looks.LIGHT, "title":"B3", "hp":240, "attack":22, "defense":6, "speed":37},
+		hero(
+			"B1",
+			"Healer",
+			3,
+			290,
+			18,
+			8,
+			34,
+			{},
+			BASIC,
+			["Restore", "Heal the weakest ally.", 40, [{"type": "heal", "scale": 2.0}], WEAK],
+			["Recovery", "threshold", HOT, SELF],
+			["Gift", "start", FOCUS, SELF],
+			["Renew", "Heal all allies over time.", [MEND, HOT], TEAM]
+		),
+		hero(
+			"B2",
+			"Support",
+			2,
+			220,
+			17,
+			5,
+			46,
+			Looks.RANGED,
+			BASIC,
+			["Tempo", "Hasten allies.", 40, [HASTE], TEAM],
+			["Inspire", "start", FOCUS, TEAM],
+			["Cover", "ally_defeat", WARD, WEAK],
+			["Rally", "Shield and hasten allies.", [WARD, HASTE], TEAM]
+		),
+		hero(
+			"B3",
+			"Assassin",
+			4,
+			240,
+			22,
+			6,
+			37,
+			Looks.LIGHT,
+			BASIC,
+			["Ambush", "Strike the weakest enemy.", 60, [BURST], {"rule": "ratio"}],
+			["Hunt", "enemy_defeat", FOCUS, SELF],
+			["Escape", "threshold", HASTE, SELF],
+			["Execute", "Hit the lowest HP enemy.", [FINISH], {"rule": "hp"}]
+		)
 	]
 ]
+
+
+static func hero(
+	code, role, rarity, hp, atk, defense, speed, visual, basic, catalyst, first, second, climax
+) -> Dictionary:
+	var id := "demo_" + str(code).to_lower()
+	var row := {
+		"id": id,
+		"title": code,
+		"name": role,
+		"description": "Temporary %s demonstration." % role,
+		"role": role,
+		"rarity": rarity,
+		"tags": [],
+		"growth": {"hp": 5, "attack": 1},
+		"hp": hp,
+		"attack": atk,
+		"mag": atk,
+		"defense": defense,
+		"res": defense,
+		"speed": speed,
+		"crit": 0.0,
+		"cdmg": 1.5,
+		"acc": 1.0,
+		"eva": 0.0,
+		"ten": 0.0,
+		"agr": 10,
+		"visual": visual,
+		"target": {"rule": "aggro"}
+	}
+	row.basic = Skills.make(id + "_basic", "Basic", basic.type, [basic])
+	row.catalyst = Skills.make(
+		id + "_cat",
+		catalyst[0],
+		catalyst[1],
+		catalyst[3],
+		{"cost": catalyst[2], "target": catalyst[4] if catalyst.size() > 4 else {}}
+	)
+	row.climax = Skills.make(
+		id + "_ult",
+		climax[0],
+		climax[1],
+		climax[2],
+		{"cost": 100, "cooldown": 6, "target": climax[3]}
+	)
+	for slot in ["passive1", "passive2"]:
+		var p: Array = first if slot == "passive1" else second
+		row[slot] = Skills.make(
+			id + "_" + slot,
+			p[0],
+			p[1] + " → " + p[2].type,
+			[p[2]],
+			{
+				"event": p[1],
+				"target": p[3],
+				"condition": {"below": 0.35} if p[1] == "threshold" else {}
+			}
+		)
+	freeze(row)
+	return row
+
+
+static func freeze(value) -> void:
+	if value is Dictionary or value is Array:
+		if value.is_read_only():
+			return
+		for item in value:
+			freeze(value[item] if value is Dictionary else item)
+		value.make_read_only()
