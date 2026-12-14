@@ -1,36 +1,215 @@
 extends RefCounted
 
+signal action_started(at: float, source: Fighter, target: Fighter, slot: String)
 signal logged(message: String)
 signal struck(at: float, source: Fighter, target: Fighter, amount: int, special: bool)
+signal changed(at: float, target: Fighter, amount: int)
+signal triggered(event: String, unit: Fighter)
 
+const Fighter = preload("res://combat/fighter.gd")
+const Targets = preload("res://combat/targets.gd")
 const THRESHOLD = 100.0
 const ENERGY_GAIN = 20
 const ENERGY_CAP = 100
-
-class Fighter:
-	var stats: Dictionary
-	var side: int
-	var hp: int
-	var energy := 0
-	var initiative := 0.0
-
-	func _init(definition: Dictionary, team: int):
-		stats = definition
-		side = team
-		hp = stats.hp
-
+const EPS = 0.0000001
 var units: Array[Fighter] = []
 var winner := -1
 var elapsed := 0.0
 var paused := false
 var rate := 1.0
+var rng := RandomNumberGenerator.new()
+var pending := []
+var rules := {"minimum": 1, "mitigation": 1.0, "accuracy_bonus": 0.0}
 
-func _init(parties: Array):
+
+func _init(parties: Array, seed_value := 42):
+	rng.seed = seed_value
 	for side in parties.size():
-		for definition in parties[side]:
-			units.append(Fighter.new(definition, side))
+		for index in parties[side].size():
+			units.append(Fighter.new(parties[side][index], side, index))
+	for unit in units:
+		event("start", unit)
+	resolve()
 
-# Jump to each next attack so a long frame preserves event order.
+
+func targets(unit, spec: Dictionary) -> Array:
+	return Targets.select(units, unit, spec if not spec.is_empty() else unit.hero.target, rng)
+
+
+func event(name: String, unit, before := 1.0) -> void:
+	pending.append([name, unit, before])
+
+
+# Breadth-first reactions. A passive can fire once per originating action.
+func resolve() -> void:
+	var fired := {}
+	while not pending.is_empty():
+		var item: Array = pending.pop_front()
+		var owner: Fighter = item[1]
+		triggered.emit(item[0], owner)
+		if owner.hp <= 0:
+			continue
+		for slot in ["passive1", "passive2"]:
+			var skill: Dictionary = owner.skills[slot]
+			var key = str(owner.get_instance_id()) + slot
+			if skill.event != item[0] or fired.has(key) or not eligible(owner, skill):
+				continue
+			if item[0] == "threshold" and item[2] <= skill.condition.get("below", 1.0):
+				continue
+			fired[key] = true
+			activate(owner, skill, slot)
+	for team in 2:
+		if not units.any(func(u): return u.side == team and u.hp > 0):
+			winner = 1 - team
+			logged.emit("Victory" if winner == 0 else "Defeat")
+			return
+
+
+func eligible(unit, skill) -> bool:
+	var c: Dictionary = skill.condition
+	return (
+		unit.hp > 0
+		and unit.energy >= skill.cost
+		and elapsed + EPS >= unit.ready.get(skill.id, 0)
+		and (
+			float(unit.hp) / unit.stats.hp <= c.get("below", 1.0)
+			and (not c.has("status") or unit.has_status(c.status))
+		)
+	)
+
+
+func can_cast(unit, slot := "catalyst") -> bool:
+	if paused or winner != -1 or not units.has(unit) or slot not in ["catalyst", "climax"]:
+		return false
+	var skill: Dictionary = unit.skills[slot]
+	if not eligible(unit, skill) or unit.has_status("silence"):
+		return false
+	var saved := rng.state
+	var valid := not targets(unit, skill.target).is_empty()
+	rng.state = saved
+	return valid
+
+
+func cast(unit, slot := "catalyst") -> void:
+	if can_cast(unit, slot):
+		activate(unit, unit.skills[slot], slot)
+		resolve()
+
+
+func activate(unit, skill, slot) -> void:
+	var selected := targets(unit, skill.target)
+	if selected.is_empty():
+		return
+	if slot in ["basic", "catalyst", "climax"]:
+		action_started.emit(elapsed, unit, selected.front(), slot)
+	unit.energy -= skill.cost
+	unit.ready[skill.id] = elapsed + skill.cooldown
+	if slot == "basic":
+		unit.energy = mini(ENERGY_CAP, unit.energy + ENERGY_GAIN)
+		event("basic", unit)
+	elif slot in ["catalyst", "climax"]:
+		event("activation", unit)
+		logged.emit(unit.hero.title + " · " + skill.title)
+	for effect in skill.effects:
+		var group := targets(unit, effect.target) if effect.has("target") else selected
+		for target in group:
+			apply(unit, target, effect, skill.id, slot)
+
+
+func roll(chance: float) -> bool:
+	return chance >= 1 or (chance > 0 and rng.randf() < chance)
+
+
+func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
+	if target.hp <= 0 or (spec.get("harmful", false) and roll(target.stats.ten)):
+		return
+	var e := spec.duplicate(true)
+	var stat = e.get("scaling", "mag" if e.type in ["magical", "heal", "hot"] else "attack")
+	var amount := roundi(e.get("amount", 0) + unit.stats[stat] * e.get("scale", 0))
+	if e.type != "stat":
+		e.amount = amount
+	var source := "%d/%d/%s" % [unit.side, unit.slot, id]
+	match e.type:
+		"physical", "magical":
+			if not roll(unit.stats.acc - target.stats.eva + rules.accuracy_bonus):
+				logged.emit(unit.hero.title + " missed")
+				return
+			var critical := roll(unit.stats.crit)
+			if critical:
+				event("critical", unit)
+			var mitigation = target.stats.defense if e.type == "physical" else target.stats.res
+			var damage := maxi(
+				rules.minimum,
+				roundi(
+					amount * (unit.stats.cdmg if critical else 1.0) - mitigation * rules.mitigation
+				)
+			)
+			hurt(unit, target, damage, slot)
+		"heal":
+			heal(target, amount)
+		"energy":
+			target.energy = clampi(target.energy + amount, 0, ENERGY_CAP)
+		"initiative":
+			target.initiative = clampf(target.initiative + amount, 0, THRESHOLD - 0.001)
+		"remove":
+			for old in target.effects.duplicate():
+				if old.id == e.id and old.source == e.get("source", old.source):
+					expire(target, old)
+		_:
+			if e.type == "aggro":
+				e.stat = "agr"
+			e.owner = units.find(unit)
+			if target.add(e, source, elapsed):
+				event("applied", target)
+
+
+func expire(target, e) -> void:
+	target.effects.erase(e)
+	target.recalculate()
+	event("removed", target)
+	if e.has("on_expire") and e.has("owner"):
+		apply(units[e.owner], target, e.on_expire, e.id)
+
+
+func heal(target, amount: int) -> void:
+	if target.hp <= 0:
+		return
+	var gain := clampi(amount, 0, target.stats.hp - target.hp)
+	if gain > 0:
+		target.hp += gain
+		changed.emit(elapsed, target, gain)
+		logged.emit("%s +%d HP" % [target.hero.title, gain])
+		event("healed", target)
+
+
+func hurt(unit, target, damage: int, slot: String) -> void:
+	for e in target.effects.duplicate():
+		if e.type == "shield":
+			var absorbed := mini(damage, e.amount)
+			e.amount -= absorbed
+			damage -= absorbed
+			if e.amount <= 0:
+				expire(target, e)
+	var before: float = float(target.hp) / target.stats.hp
+	damage = mini(target.hp, damage)
+	target.hp -= damage
+	if slot in ["basic", "catalyst", "climax"]:
+		struck.emit(elapsed, unit, target, damage, slot != "basic")
+	else:
+		changed.emit(elapsed, target, -damage)
+	logged.emit("%s → %s  −%d HP" % [unit.hero.title, target.hero.title, damage])
+	if damage > 0:
+		event("dealt", unit)
+		event("received", target)
+		event("threshold", target, before)
+	if target.hp == 0:
+		target.initiative = 0
+		logged.emit(target.hero.title + " defeated")
+		for observer in units:
+			if observer != target:
+				event("ally_defeat" if observer.side == target.side else "enemy_defeat", observer)
+
+
 func advance(delta: float) -> void:
 	if paused:
 		return
@@ -40,45 +219,36 @@ func advance(delta: float) -> void:
 		for unit in units:
 			if unit.hp > 0:
 				step = minf(step, (THRESHOLD - unit.initiative) / unit.stats.speed)
+				for e in unit.effects:
+					step = minf(step, maxf(0, minf(e.end, e.tick) - elapsed))
 		elapsed += step
 		remaining -= step
 		for unit in units:
 			if unit.hp > 0:
 				unit.initiative += step * unit.stats.speed
 		for unit in units:
-			if unit.hp > 0 and unit.initiative >= THRESHOLD - 0.0000001:
-				unit.initiative = 0
-				unit.energy = mini(ENERGY_CAP, unit.energy + ENERGY_GAIN)
-				_hit(unit, "Basic", 1.0)
+			if unit.hp <= 0:
+				continue
+			for e in unit.effects.duplicate():
+				if not unit.effects.has(e) or unit.hp <= 0:
+					continue
+				if e.tick <= elapsed + EPS and e.tick <= e.end + EPS:
+					e.tick += maxf(0.01, e.get("interval", 1))
+					if e.type == "hot":
+						heal(unit, e.amount)
+					else:
+						hurt(units[e.owner], unit, e.amount, "")
+				if e.end <= elapsed + EPS and unit.effects.has(e):
+					expire(unit, e)
+			if not pending.is_empty():
+				resolve()
 				if winner != -1:
 					return
-
-func can_cast(unit: Fighter) -> bool:
-	return (winner == -1 and not paused and unit.hp > 0
-		and unit.stats.has("skill") and unit.energy >= unit.stats.skill.cost)
-
-func cast(unit: Fighter) -> void:
-	if can_cast(unit) and units.has(unit):
-		var skill: Dictionary = unit.stats.skill
-		unit.energy -= skill.cost
-		_hit(unit, skill.title, skill.power, true)
-
-func _hit(source: Fighter, action: String, power: float, special := false) -> void:
-	for target in units:
-		if target.side == source.side or target.hp == 0:
-			continue
-		var damage := maxi(1, roundi(source.stats.attack * power) - target.stats.defense)
-		damage = mini(damage, target.hp)
-		target.hp -= damage
-		struck.emit(elapsed, source, target, damage, special)
-		logged.emit("%s   %s   →   %s      −%d HP" % [
-			source.stats.title, action, target.stats.title, damage])
-		if target.hp == 0:
-			target.initiative = 0
-			logged.emit("%s defeated" % target.stats.title)
-			for other in units:
-				if other.side == target.side and other.hp > 0:
+		for unit in units:
+			if unit.hp > 0 and unit.initiative >= THRESHOLD - EPS:
+				unit.initiative = 0
+				if eligible(unit, unit.skills.basic):
+					activate(unit, unit.skills.basic, "basic")
+				resolve()
+				if winner != -1:
 					return
-			winner = source.side
-			logged.emit("Victory" if winner == 0 else "Defeat")
-		return

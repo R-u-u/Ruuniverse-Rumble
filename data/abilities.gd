@@ -1,4 +1,22 @@
 extends RefCounted
 
-const BURST = {"title": "Burst", "cost": 60, "power": 2.5}
-const PULSE = {"title": "Pulse", "cost": 40, "power": 1.8}
+
+static func make(
+	id: String, title: String, description: String, effects: Array, options := {}
+) -> Dictionary:
+	var ability := {
+		"id": id,
+		"title": title,
+		"description": description,
+		"effects": effects,
+		"cost": 0,
+		"cooldown": 0.0,
+		"target": {},
+		"event": "",
+		"condition": {},
+		"animation": "",
+		"visual": null,
+		"milestones": {}
+	}
+	ability.merge(options, true)
+	return ability

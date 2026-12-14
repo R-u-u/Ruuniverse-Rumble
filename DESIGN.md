@@ -1,21 +1,69 @@
-# Ruuniverse Rumble · milestone 2
+# Ruuniverse Rumble · Build 3
 
 ## Play
 
 1. Extract the full ZIP. Open Godot 4 (tested with 4.7.2 standard), choose **Import** and select the extracted project.godot.
 2. Open the project and press **F5**. Combat begins immediately. Blue units start on the left. Hover over a party card for stats. Green shows health, blue shows initiative and gold shows energy.
-3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Check the log for 21 damage against B1 if B1 is still alive. Burst costs 60. Specials fire immediately and leave initiative intact.
+3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Check the log for 21 damage against B1 if B1 is still alive. Alternatively, save 100 energy for Climax. Hover over either control for its requirements.
 4. Try **Pause**, **Resume** and the speed buttons. Pause freezes combat and disables specials. Restart clears the log and returns to a fresh running battle at 1×.
-5. Try a hands-off run at 4×. Expect defeat around 70.3 battle seconds. Restart and click specials as soon as they become available to win. The final result stays visible until restart. Press **F8** in the editor to stop.
+5. Try a hands-off run at 4×. Expect defeat around 62.16 battle seconds. Restart and click specials as soon as they become available to win. The final result stays visible until restart. Press **F8** in the editor to stop.
 
-## Temporary tuning
+## Build 3 hero model
 
-These values are for testing. No character identity or story is implied.
+All six heroes are disposable test fixtures. The allied Tank, Striker (physical damage) and Mage face a Healer, Support and Assassin. Both sides use basics and passives. Only the allied side has manual controls. To try the other three manually, swap the two party arrays in data/roster.gd for a local playtest and restore their order before regression tests.
 
-- Edit the six rows in data/roster.gd to change stats. Keep one to five rows per side and positive whole numbers for HP, attack and speed. Defense may be zero. The first living opponent in roster order receives every hit until defeated.
-- Speed is initiative points per battle second. At 100, a unit acts and starts again from zero. Exact ties resolve in roster order, left party first. Defeated units immediately stop acting.
-- Each basic attack earns 20 energy up to 100. Opponents only use basics. To tune manual abilities, edit cost and power in data/abilities.gd. Pulse uses 1.8× attack and Burst uses 2.5×. Basics use 1×.
-- Round attack times power, subtract defense, then apply at least one damage. The log shows actual HP lost, capped at remaining HP. Losing the last living unit ends combat.
+| Layer | Responsibility |
+| --- | --- |
+| data/roster.gd | Recursively read-only dictionaries with stable id, short title, display name, description, innate rarity (1–6), role, tags, growth, base stats, default target, visual preset and five action records. |
+| data/owned.gd | One in-memory copy per owner. Reserves level (1), Prestige (0), equipment, skin, ability levels and source modifiers. Resolve replacements first, then copy the ability, assign level and apply field patches. |
+| combat/fighter.gd | One battle only. Owns resolved abilities, effective stats, current HP, initiative, energy, cooldown timestamps and active effects. |
+| combat/battle.gd | Advances combat, selects targets through combat/targets.gd, applies effects and dispatches passive reactions. |
+
+Growth (+5 HP and +1 ATK per level in the demo) and milestone maps are metadata only. No upgrades, unlocks, persistence or economy run in this build.
+
+### Add a hero
+
+1. Copy a complete hero(...) entry in data/roster.gd and replace one existing test slot. The field fits five per side. The bottom cards are designed for three.
+2. Choose a unique permanent code independent of party position. The helper derives the demo ID and ability IDs from this code. Keep it stable if you change the display name. Set role, rarity, HP, ATK, DEF, SPD and visual preset. The helper defaults the name to the role, MAG to ATK and RES to DEF. Adjust additional fields in the row before freeze(row) or provide a separate factory returning the same schema.
+3. Choose a basic effect, a Catalyst array (name, description, cost, effects, optional target), two passive arrays (name, event, effect, target) and a Climax array (name, description, effects, target). Keep individual choices in the data layer. Run all suites and check the new hero in the arena.
+
+### Define an ability
+
+Use data/abilities.gd to build an action before freezing a custom row. For example, this combines existing effects into a temporary support Catalyst.
+
+```gdscript
+row.catalyst = Skills.make(
+    id + "_aid", "Aid", "Heal and shield the ally with the lowest HP fraction.",
+    [MEND, WARD],
+    {"cost": 40, "cooldown": 4, "target": WEAK}
+)
+```
+
+Each action has an ID, title, description and ordered effects. Options include energy cost, cooldown in battle seconds, event, target, condition (below as an inclusive HP fraction and/or required status), milestones, animation clip and visual hit-effect scene. Basic attacks are separate from Catalyst, Passive I, Passive II and Climax. The basic clock uses SPD. Manual actions spend shared energy without resetting initiative. Silence blocks manual actions. Ability levels default to 1. Use an owned record's replacements or patches keyed by slot to experiment without editing shared data.
+
+### Provisional calculations
+
+All numbers here and in data/roster.gd are sandbox tuning. Change effect strengths, growth and costs there. Battle constants, the rules dictionary and the seeded generator (default 42) control simulation defaults.
+
+- For each stat, add flat amounts to base, then multiply by one plus the sum of percentage fractions. Recompute on modifier changes. Round maximum HP to at least 1, clamp current HP to the maximum and floor speed at 0.01. Persistent and timed contributions share this calculation. Remove a source with fighter.remove(source), optionally narrowing to an effect ID.
+- Keys are hp (maximum HP), attack (ATK), mag (MAG), defense (DEF), res (RES), speed (SPD), crit (CRIT), cdmg (CDMG), acc (ACC), eva (EVA), ten (TEN) and agr (AGR). Current HP, energy and initiative are separate.
+- SPD fills 100 initiative per turn at SPD points per second. Each basic earns 20 energy, capped at 100. Catalysts cost 40 or 60. Climaxes cost 100 with a six-second cooldown. Energy changes clamp to 0–100. Direct initiative changes clamp to 0–99.999 to keep a positive delay before the next basic.
+- Hit chance is ACC minus EVA plus an optional accuracy bonus (0). Roll CRIT on hit. TEN can resist effects marked harmful. Probabilities saturate at 0 and 1. Default ACC is 1, EVA, TEN and CRIT are 0, CDMG is 1.5 and AGR is 10. Tests force misses and criticals.
+- Round amount plus scale times the scaling stat. Physical uses ATK, magical and healing use MAG. Override with scaling. Multiply by CDMG on a critical, subtract DEF or RES times mitigation (1), round and apply a minimum of 1 before shields. Consume oldest shields first and cap HP loss at remaining HP. Healing stops at maximum HP. Periodic effects snapshot their amount and skip hit, critical and defense rolls.
+
+### Effects and targeting
+
+Each effect uses a type. Physical and magical damage use physical and magical. Other immediate types are heal, energy, initiative and remove. Timed types include shield, stat (stat key, amount and/or percent), aggro, status, dot and hot. A negative modifier marked harmful is a resistible debuff. Set id for named statuses such as silence or untargetable. Remove matches by id and optionally source.
+
+Sources combine side, formation index and ability ID. By default the same source and effect ID refresh one stack. Set limit to allow more stacks. At capacity the oldest stack is replaced, or stack set to ignore refuses the new application. Different sources coexist. Duration defaults to indefinite, interval to one second, both with a 0.01-second minimum. The first tick occurs after one interval. A tick at expiry resolves first. Natural expiration, shield depletion and explicit combat removal emit removed and can apply an on_expire effect. Refresh and direct source removal do not trigger it.
+
+An effect target overrides its ability target, which defaults to the hero target. Use side ally or enemy (default), optional zero-based slot and count (default 1). Rules include aggro (highest), nearest (logical distance between formation points at x = 0 and 10, y = slot), hp (lowest absolute), ratio (lowest fraction), highest or lowest with stat, random without replacement, self and all. Ties follow roster order. Dead units and untargetable candidates are skipped. Self can still act while untargetable.
+
+### Events and deterministic timing
+
+The simulation advances to the next initiative boundary, periodic tick or expiration. At equal times process timed effects before basics, in roster order with the left side first. Resolve each originating action and its queued reactions before the next basic. A defeated hero cannot act. The last defeat ends combat.
+
+Passive events belong to the affected hero. Available event keys are start, basic, activation (manual), dealt, received, critical, healed, ally_defeat, enemy_defeat, threshold, applied and removed. Threshold passives check a downward crossing of their below fraction (35% for the demos). Passive I precedes Passive II. Reactions append to a first-in, first-out queue. Each passive slot may fire once per reaction batch, preventing feedback loops. The UI reads availability without advancing the combat random stream.
 
 ## Implementation
 
@@ -27,16 +75,18 @@ From the extracted project directory with Godot on your command path, run
 
 ```sh
 godot --headless --script tests/run.gd
+godot --headless -s tests/presentation.gd
+godot --headless -s tests/systems.gd
 godot --headless --quit-after 10
 ```
 
-The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The second starts the main scene briefly. Neither should show errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
+The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The next two check presentation and combat systems. The last starts the main scene briefly. Neither should show errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
 
 ## Arena and timing
 
 The simulation emits struck with battle time, source, target, applied damage and a special flag. HP, input eligibility, the log and the lower HUD follow the simulation immediately. The arena shows the approach or projectile first. Overhead HP, reaction and damage text land 0.30 battle seconds later. Visual contact never deals damage. After combat, the arena has a short interval to finish reactions.
 
-Each actor owns its own movement. Each strike owns an effect and a snapshot of the target's resulting HP. Simultaneous hits can flash during movement. Casting during a melee run adds a casting ring while the run continues. Defeat takes priority. The arena's number method takes a signed integer and a local point. Positive values float in green for future healing displays. This encounter has no healing mechanic.
+Each actor owns its own movement. Each strike owns an effect and a snapshot of the target's resulting HP. Simultaneous hits can flash during movement. Casting during a melee run adds a casting ring while the run continues. Defeat takes priority. The arena's number method takes a signed integer and a local point. Positive values float in green for future healing displays. Periodic damage and healing use the changed signal.
 
 ## Change the artwork
 
@@ -47,7 +97,7 @@ Each actor owns its own movement. Each strike owns an effect and a snapshot of t
        "socket": Vector2(23,-34), "ranged": true, "color": Color("ffcc66")}
    ```
 
-2. Set the desired row's `"visual": Looks.SAMPLE` in data/roster.gd. Aim for about 75 pixels tall after scaling. The right side mirrors automatically. The socket uses unscaled coordinates from the feet. Optional attachment takes a preloaded Node2D scene.
+2. Pass Looks.SAMPLE as the visual argument in data/roster.gd. Aim for about 75 pixels tall after scaling. The right side mirrors automatically. The socket uses unscaled coordinates from the feet. Optional attachment takes a preloaded Node2D scene.
 3. For an animation set use a preloaded Node2D scene under the key rig instead of sprite. Implement pose(state, age) on its root. Use idle, advance, basic, cast, hit, return and defeat. Sample frames or seek a paused skeletal animation from the supplied seconds. Idle uses battle time and basic shares its clock with advance. Keep the feet at the scene origin. Avoid autonomous timers. An optional effect scene implements sample(mode, fraction, color) for projectile, spell and impact. See arena/effect.gd.
 4. For scenery, duplicate arena/field.tscn, select Field and drag a 1120 by 470 landscape texture into Background. Set Slots as left-side foot positions, ordered by roster row. The right side mirrors across x = 560. Keep the ground below y = 228. Assign the duplicate to Arena Scene on the root of ui/main.tscn. Leave Background empty for the illustrated valley. The full 1120 by 760 canvas scales uniformly with letterboxing.
 

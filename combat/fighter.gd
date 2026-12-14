@@ -1,0 +1,74 @@
+extends RefCounted
+
+const Owned = preload("res://data/owned.gd")
+const KEYS = [
+	"hp", "attack", "mag", "defense", "res", "speed", "crit", "cdmg", "acc", "eva", "ten", "agr"
+]
+var hero: Dictionary
+var stats: Dictionary
+var skills := {}
+var side: int
+var slot: int
+var point: Vector2
+var hp: int
+var energy := 0
+var initiative := 0.0
+var effects := []
+var ready := {}
+
+
+func _init(entry, team: int, index: int):
+	var owned = Owned.new(entry) if entry is Dictionary else entry
+	hero = owned.definition
+	side = team
+	slot = index
+	point = Vector2(team * 10, index)
+	for key in ["basic", "catalyst", "passive1", "passive2", "climax"]:
+		skills[key] = owned.resolve(key)
+	hp = hero.hp
+	for mod in owned.modifiers:
+		add(mod, mod.source, 0.0)
+	recalculate()
+	hp = int(stats.hp)
+
+
+func recalculate() -> void:
+	stats = hero.duplicate()
+	for key in KEYS:
+		var flat := 0.0
+		var percent := 0.0
+		for e in effects:
+			if e.get("stat") == key:
+				flat += e.get("amount", 0)
+				percent += e.get("percent", 0)
+		stats[key] = (hero[key] + flat) * (1 + percent)
+	stats.hp = maxi(1, roundi(stats.hp))
+	stats.speed = maxf(0.01, stats.speed)
+	hp = mini(hp, stats.hp)
+
+
+func add(spec: Dictionary, source: String, now: float) -> bool:
+	var e := spec.duplicate(true)
+	e.source = source
+	e.id = e.get("id", e.get("stat", e.type))
+	e.end = now + maxf(0.01, e.get("duration", INF))
+	e.tick = now + maxf(0.01, e.get("interval", 1.0)) if e.type in ["hot", "dot"] else INF
+	var same := effects.filter(func(old): return old.id == e.id and old.source == source)
+	if same.size() >= maxi(1, e.get("limit", 1)):
+		if e.get("stack", "refresh") == "ignore":
+			return false
+		effects.erase(same.front())
+	effects.append(e)
+	recalculate()
+	return true
+
+
+func remove(source: String, id: String = "") -> void:
+	for e in effects.duplicate():
+		if (source == "" or e.source == source) and (id == "" or e.id == id):
+			effects.erase(e)
+	recalculate()
+
+
+func has_status(id: String) -> bool:
+	return effects.any(func(e): return e.id == id)
