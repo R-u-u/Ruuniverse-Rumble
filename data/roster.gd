@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Config = preload("res://data/balance.gd")
 const Skills = preload("res://data/abilities.gd")
 const Looks = preload("res://data/looks.gd")
 const ARCHETYPES = {
@@ -54,7 +55,8 @@ static var PARTIES := [
 					{"type": "aggro", "amount": 20, "duration": 8, "target": SELF}
 				],
 				TEAM
-			]
+			],
+			Config.DEMO_GROWTH
 		),
 		hero(
 			"A2",
@@ -71,7 +73,8 @@ static var PARTIES := [
 			["Pulse", "Deal 1.8× physical damage.", 40, [{"type": "physical", "scale": 1.8}]],
 			["Momentum", "activation", {"type": "initiative", "amount": 5}, SELF],
 			["Rush", "enemy_defeat", HASTE, SELF],
-			["Volley", "Hit every enemy.", [BURST], {"rule": "all"}]
+			["Volley", "Hit every enemy.", [BURST], {"rule": "all"}],
+			Config.DEMO_GROWTH
 		),
 		hero(
 			"A3",
@@ -88,7 +91,8 @@ static var PARTIES := [
 			["Flare", "Deal magic damage and burn.", 60, [MAGIC, BURN]],
 			["Charge", "ally_defeat", FOCUS, SELF],
 			["Chill", "activation", SLOW, {}],
-			["Storm", "Damage and slow every enemy.", [MAGIC, SLOW], {"rule": "all"}]
+			["Storm", "Damage and slow every enemy.", [MAGIC, SLOW], {"rule": "all"}],
+			Config.DEMO_GROWTH
 		)
 	],
 	[
@@ -107,7 +111,8 @@ static var PARTIES := [
 			["Restore", "Heal the weakest ally.", 40, [{"type": "heal", "scale": 2.0}], WEAK],
 			["Recovery", "threshold", HOT, SELF],
 			["Gift", "start", FOCUS, SELF],
-			["Renew", "Heal all allies over time.", [MEND, HOT], TEAM]
+			["Renew", "Heal all allies over time.", [MEND, HOT], TEAM],
+			Config.DEMO_GROWTH
 		),
 		hero(
 			"B2",
@@ -124,7 +129,8 @@ static var PARTIES := [
 			["Tempo", "Hasten allies.", 40, [HASTE], TEAM],
 			["Inspire", "start", FOCUS, TEAM],
 			["Cover", "ally_defeat", WARD, WEAK],
-			["Rally", "Shield and hasten allies.", [WARD, HASTE], TEAM]
+			["Rally", "Shield and hasten allies.", [WARD, HASTE], TEAM],
+			Config.DEMO_GROWTH
 		),
 		hero(
 			"B3",
@@ -141,7 +147,8 @@ static var PARTIES := [
 			["Ambush", "Strike the weakest enemy.", 60, [BURST], {"rule": "ratio"}],
 			["Hunt", "enemy_defeat", FOCUS, SELF],
 			["Escape", "threshold", HASTE, SELF],
-			["Execute", "Hit the lowest HP enemy.", [FINISH], {"rule": "hp"}]
+			["Execute", "Hit the lowest HP enemy.", [FINISH], {"rule": "hp"}],
+			Config.DEMO_GROWTH
 		)
 	]
 ]
@@ -162,7 +169,9 @@ static func hero(
 	catalyst,
 	first,
 	second,
-	climax
+	climax,
+	growth := {},
+	progression := {}
 ) -> Dictionary:
 	var id := "demo_" + str(code).to_lower()
 	var row := {
@@ -175,7 +184,8 @@ static func hero(
 		"subtype": subtype,
 		"rarity": rarity,
 		"tags": [],
-		"growth": {"hp": 5, "attack": 1},
+		"growth": growth.duplicate(true),
+		"progression": progression.duplicate(true),
 		"hp": hp,
 		"attack": atk,
 		"mag": atk,
@@ -204,7 +214,11 @@ static func hero(
 		climax[0],
 		climax[1],
 		climax[2],
-		{"cost": 100, "cooldown": 6, "target": climax[3]}
+		{
+			"cost": Config.DEMO_CLIMAX_COST,
+			"cooldown": Config.DEMO_CLIMAX_COOLDOWN,
+			"target": climax[3]
+		}
 	)
 	for slot in ["passive1", "passive2"]:
 		var p: Array = first if slot == "passive1" else second
@@ -216,7 +230,7 @@ static func hero(
 			{
 				"event": p[1],
 				"target": p[3],
-				"condition": {"below": 0.35} if p[1] == "threshold" else {}
+				"condition": {"below": Config.DEMO_THRESHOLD} if p[1] == "threshold" else {}
 			}
 		)
 	freeze(row)

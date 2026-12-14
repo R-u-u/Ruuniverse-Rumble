@@ -61,14 +61,15 @@ static func body(battle, unit) -> String:
 			lines
 			. append(
 				(
-					"[color=#77e8ff]HP %d / %d     Shield %d / %d     Energy %d / 100     Initiative %.1f%%[/color]"
+					"[color=#77e8ff]HP %d / %d     Shield %d / %d     Energy %d / %d     Initiative %.1f%%[/color]"
 					% [
 						unit.hp,
 						unit.stats.hp,
 						unit.shield(),
 						unit.shield_cap(),
 						unit.energy,
-						unit.initiative
+						battle.ENERGY_CAP,
+						unit.initiative_fraction() * 100.0
 					]
 				)
 			)
@@ -127,6 +128,13 @@ static func literal(value) -> String:
 static func owned_body(owned, unit) -> String:
 	var lines := PackedStringArray()
 	lines.append("[color=#77e8ff]Level %d     Prestige %d[/color]" % [owned.level, owned.prestige])
+	if owned.level != unit.permanent.level or owned.prestige != unit.permanent.prestige:
+		lines.append(
+			(
+				"Stats use Level %d and Prestige %d. Saved values retained."
+				% [unit.permanent.level, unit.permanent.prestige]
+			)
+		)
 	if not unit.hero.get("description", "").is_empty():
 		lines.append(literal(unit.hero.description))
 	lines.append("\n[color=#77e8ff]EFFECTIVE STATS[/color]")
