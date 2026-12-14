@@ -17,12 +17,23 @@ var casting := false
 var overlay_until := -INF
 var sample_time := 0.0
 var moving := false
-var displayed_hp: int
+const BAR_WIDTH = 84.0
+const SHIELD_BLUE = Color("368aff")
+
+
+func hp_width() -> float:
+	return BAR_WIDTH * unit.hp_fraction()
+
+
+func shield_width() -> float:
+	if unit.shield() == 0:
+		return 0.0
+	return clampf(BAR_WIDTH * unit.shield() / unit.shield_cap(), 3.0, BAR_WIDTH)
 
 
 func setup(fighter, slot: Vector2) -> void:
 	unit = fighter
-	displayed_hp = unit.hp
+	unit.vitals_changed.connect(queue_redraw)
 	home = slot
 	position = slot
 	facing = 1 if unit.side == 0 else -1
@@ -66,10 +77,9 @@ func begin(at: float, target, special: bool) -> void:
 			target.destination = middle + Vector2(facing * 31, 0)
 
 
-func impact(at: float, hp: int) -> void:
+func impact(at: float, lethal: bool) -> void:
 	hit_at = at
-	displayed_hp = hp
-	if hp == 0:
+	if lethal:
 		down_at = at
 
 
@@ -115,18 +125,40 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if overlay_until > sample_time:
 		draw_arc(Vector2(0, -38), 34, 0, TAU, 36, Color("ffe69c"), 3, true)
-	if displayed_hp <= 0:
+	if unit.hp <= 0:
 		return
-	draw_rect(Rect2(-46, -106, 92, 25), Color("101729ef"))
-	draw_string(ThemeDB.fallback_font, Vector2(-42, -89), unit.stats.title, 0, 30, 13, tint)
-	draw_rect(Rect2(-16, -99, 57, 6), Color("38425a"))
-	draw_rect(Rect2(-16, -99, 57.0 * displayed_hp / unit.stats.hp, 6), tint)
-	draw_rect(Rect2(-16, -90, 0.57 * unit.initiative, 3), Color("ffda8c"))
+	draw_rect(Rect2(-61, -113, 122, 32), Color("101729ef"))
+	draw_string(ThemeDB.fallback_font, Vector2(-56, -91), unit.stats.title, 0, 30, 13, tint)
+	draw_rect(Rect2(-28, -103, BAR_WIDTH, 11), Color("38425a"))
+	draw_rect(Rect2(-28, -103, hp_width(), 11), tint)
+	# The upper edge is reserved for shielding, leaving HP readable underneath.
+	if unit.shield() > 0:
+		draw_rect(Rect2(-28, -109, BAR_WIDTH, 5), Color("253c62"))
+		draw_rect(Rect2(-28, -109, shield_width(), 5), SHIELD_BLUE)
+		draw_string_outline(
+			ThemeDB.fallback_font,
+			Vector2(-38, -118),
+			"Shield %d" % unit.shield(),
+			0,
+			-1,
+			13,
+			3,
+			Color("102032")
+		)
+		draw_string(
+			ThemeDB.fallback_font,
+			Vector2(-38, -118),
+			"Shield %d" % unit.shield(),
+			0,
+			-1,
+			13,
+			Color("88c8ff")
+		)
+	draw_rect(Rect2(-28, -88, BAR_WIDTH * unit.initiative / 100.0, 3), Color("ffda8c"))
 	if not unit.effects.is_empty():
 		var marks := PackedStringArray()
 		for e in unit.effects:
 			if e.type == "shield":
-				marks.append("Shield %d" % e.amount)
 				continue
 			marks.append(
 				(
@@ -134,6 +166,7 @@ func _draw() -> void:
 					+ str({"hot": "Regen", "dot": "Burn"}.get(e.id, e.id))
 				)
 			)
+		var y := -135 if unit.shield() > 0 else -118
 		draw_string(
-			ThemeDB.fallback_font, Vector2(-43, -110), " ".join(marks), 0, 125, 13, Color("ffdf91")
+			ThemeDB.fallback_font, Vector2(-43, y), " ".join(marks), 0, 125, 13, Color("ffdf91")
 		)
