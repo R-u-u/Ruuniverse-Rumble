@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Ruuniverse Rumble"
-run/main_scene="res://ui/main.tscn"
+run/main_scene="res://ui/hub.tscn"
 [display]
 window/size/viewport_width=1120
 window/size/viewport_height=760

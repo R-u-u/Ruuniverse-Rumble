@@ -89,23 +89,27 @@ func set_party(ids: Array) -> bool:
 	return _commit(p)
 
 
+func owned_copy(key: String, position := -1) -> Owned:
+	var record: Dictionary = _data.heroes[key]
+	var definition: Dictionary = Schema.catalog()[record.definition]
+	if position >= 0:
+		definition = definition.duplicate()
+		definition.title = "A%d" % (position + 1)
+		definition.make_read_only()
+	var owned := Owned.new(definition)
+	owned.instance_id = key
+	owned.level = record.level
+	owned.prestige = record.prestige
+	owned.ability_levels = record.ability_levels.duplicate()
+	owned.equipment = record.equipment.duplicate()
+	owned.skin = record.skin
+	return owned
+
+
 func combat_party() -> Array:
 	var result := []
-	var catalog := Schema.catalog()
 	for key in _data.party:
-		var record: Dictionary = _data.heroes[key]
-		var definition: Dictionary = catalog[record.definition].duplicate()
-		# Team labels describe positions even when both sides use the same template.
-		definition.title = "A%d" % (result.size() + 1)
-		definition.make_read_only()
-		var owned := Owned.new(definition)
-		owned.instance_id = key
-		owned.level = record.level
-		owned.prestige = record.prestige
-		owned.ability_levels = record.ability_levels.duplicate()
-		owned.equipment = record.equipment.duplicate()
-		owned.skin = record.skin
-		result.append(owned)
+		result.append(owned_copy(key, result.size()))
 	return result
 
 

@@ -49,7 +49,7 @@ func setup(owner_ui, store):
 	bg.color = Color("0d182a")
 	place(bg, 0, 0, 1120, 760)
 	caption("DEVELOPMENT ONLY    /    LOCAL PLAYER STATE", 32, 20, 780, GOLD)
-	action("Back to battle", 906, 14, 180, close)
+	action("Back to battle" if host else "Back to hub", 906, 14, 180, close)
 	identity = caption("", 32, 62, 1054)
 	display = place(LineEdit.new(), 32, 101, 280, 38)
 	display.max_length = 36
@@ -101,9 +101,10 @@ func setup(owner_ui, store):
 
 
 func open():
-	host.close_inspector()
-	initial_pause = host.battle.paused
-	host.battle.paused = true
+	if host:
+		host.close_inspector()
+		initial_pause = host.battle.paused
+		host.battle.paused = true
 	changed = false
 	refresh(true)
 	show()
@@ -113,7 +114,8 @@ func close():
 	if confirm.visible:
 		return
 	hide()
-	host.battle.paused = initial_pause
+	if host:
+		host.battle.paused = initial_pause
 	dismissed.emit(changed)
 
 
@@ -132,7 +134,7 @@ func save_party():
 		ids.append(keys[slot.selected])
 	if profile.set_party(ids):
 		changed = true
-		profile.message = "Party saved. Return to battle to start this formation."
+		profile.message = "Party saved. Your next battle will use this formation."
 	refresh(false)
 
 
