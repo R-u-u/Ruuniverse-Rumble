@@ -1,0 +1,190 @@
+extends RefCounted
+
+const Schema = preload("res://player/schema.gd")
+const Files = preload("res://player/files.gd")
+const Owned = preload("res://data/owned.gd")
+var files: Files
+var _data: Dictionary
+var _since: int
+var message := ""
+
+
+func _init(directory := "user://"):
+	files = Files.new(directory)
+	reload()
+
+
+func reload() -> bool:
+	var loaded := files.load_profile()
+	message = files.diagnostic
+	if loaded.is_empty():
+		if _data.is_empty():
+			_data = Schema.starter()
+		return false
+	if _data.get("profile_id") == loaded.profile_id:
+		loaded.playtime_ms = maxi(loaded.playtime_ms, playtime())
+	_data = loaded
+	_since = Time.get_ticks_msec()
+	return true
+
+
+func playtime() -> int:
+	return _data.playtime_ms + Time.get_ticks_msec() - _since
+
+
+func snapshot() -> Dictionary:
+	var copy := _data.duplicate(true)
+	copy.playtime_ms = playtime()
+	return copy
+
+
+func _commit(candidate: Dictionary) -> bool:
+	var now := Time.get_ticks_msec()
+	candidate.playtime_ms = _data.playtime_ms + now - _since
+	if not Schema.validate(candidate):
+		message = "Invalid values or references. No change."
+		return false
+	if not files.write(candidate):
+		message = files.diagnostic
+		return false
+	_data = candidate
+	_since = now
+	message = "Saved."
+	return true
+
+
+func save() -> bool:
+	return _commit(snapshot())
+
+
+func reset_confirmed() -> bool:
+	for file in [files.path, files.backup]:
+		if FileAccess.file_exists(file) and not files.archive(file):
+			message = "Could not preserve old data. Reset cancelled."
+			return false
+	var next := Schema.starter()
+	files.expected = files.fingerprint()
+	files.locked = false
+	if not files.write(next, false):
+		files.locked = true
+		message = files.diagnostic
+		return false
+	_data = next
+	_since = Time.get_ticks_msec()
+	message = "Reset complete. Old files archived."
+	if not files.replace(files.backup, FileAccess.get_file_as_string(files.path)):
+		message += " Backup refresh failed."
+	return true
+
+
+func rename_player(value: String) -> bool:
+	var p := snapshot()
+	p.display_name = value.strip_edges()
+	return _commit(p)
+
+
+func set_party(ids: Array) -> bool:
+	var p := snapshot()
+	p.party = ids.duplicate(true)
+	return _commit(p)
+
+
+func combat_party() -> Array:
+	var result := []
+	var catalog := Schema.catalog()
+	for key in _data.party:
+		var record: Dictionary = _data.heroes[key]
+		var definition: Dictionary = catalog[record.definition].duplicate()
+		# Team labels describe positions even when both sides use the same template.
+		definition.title = "A%d" % (result.size() + 1)
+		definition.make_read_only()
+		var owned := Owned.new(definition)
+		owned.instance_id = key
+		owned.level = record.level
+		owned.prestige = record.prestige
+		owned.ability_levels = record.ability_levels.duplicate()
+		owned.equipment = record.equipment.duplicate()
+		owned.skin = record.skin
+		result.append(owned)
+	return result
+
+
+func balance(key: String) -> int:
+	return _data.currencies.get(key, 0)
+
+
+func affordable(key: String, amount) -> bool:
+	return amount is int and amount > 0 and amount <= balance(key)
+
+
+func credit(key: String, amount) -> bool:
+	if (
+		not key in Schema.MONEY
+		or not amount is int
+		or amount <= 0
+		or amount > Schema.LIMIT - balance(key)
+	):
+		message = "Invalid credit."
+		return false
+	var p := snapshot()
+	p.currencies[key] += amount
+	return _commit(p)
+
+
+func debit(key: String, amount) -> bool:
+	if not affordable(key, amount):
+		message = "Invalid amount or insufficient balance."
+		return false
+	var p := snapshot()
+	p.currencies[key] -= amount
+	return _commit(p)
+
+
+func count_stack(key: String) -> int:
+	return _data.inventory.stacks.get(key, 0)
+
+
+func add_stack(key: String, amount) -> bool:
+	if not amount is int or amount <= 0 or amount > Schema.LIMIT - count_stack(key):
+		message = "Invalid stack amount."
+		return false
+	var p := snapshot()
+	p.inventory.stacks[key] = count_stack(key) + amount
+	return _commit(p)
+
+
+func remove_stack(key: String, amount) -> bool:
+	if not amount is int or amount <= 0 or amount > count_stack(key):
+		message = "Not enough items."
+		return false
+	var p := snapshot()
+	p.inventory.stacks[key] -= amount
+	if p.inventory.stacks[key] == 0:
+		p.inventory.stacks.erase(key)
+	return _commit(p)
+
+
+func unique_item(id: String) -> Dictionary:
+	return _data.inventory.unique.get(id, {}).duplicate(true)
+
+
+func unique_ids(item := "") -> Array:
+	var records: Dictionary = _data.inventory.unique
+	return records.keys().filter(func(id): return item == "" or records[id].item == item)
+
+
+func add_unique(item: String, level := 1, upgrade := 0, attributes := {}) -> String:
+	var p := snapshot()
+	var id := Schema.uid()
+	p.inventory.unique[id] = {
+		"item": item, "level": level, "upgrade": upgrade, "attributes": attributes.duplicate(true)
+	}
+	return id if _commit(p) else ""
+
+
+func remove_unique(id: String) -> bool:
+	var p := snapshot()
+	if not p.inventory.unique.erase(id):
+		message = "Unknown item."
+		return false
+	return _commit(p)

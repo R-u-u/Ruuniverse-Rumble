@@ -64,10 +64,16 @@ func button(parent: Control, title: String, rect: Rect2, callback: Callable) -> 
 var field
 @export var arena_scene: PackedScene = preload("res://arena/field.tscn")
 
+var profile
+var developer
+
 
 func _ready() -> void:
-	label(self, "Ruuniverse Rumble", 32, 20, 28, Color.WHITE)
-	status = label(self, "", 330, 27, 19, GREEN)
+	var session = get_node_or_null("/root/PlayerSession")
+	if session and not profile:
+		profile = session.profile
+	label(self, "Ruuniverse Rumble", 18, 23, 21, Color.WHITE)
+	status = label(self, "", 357, 27, 17, GREEN)
 	pause_button = button(self, "Pause", Rect2(555, 20, 104, 40), toggle_pause)
 	button(self, "Restart", Rect2(669, 20, 104, 40), restart)
 	for rate in [0.5, 1.0, 2.0, 4.0]:
@@ -91,7 +97,7 @@ func _ready() -> void:
 			if cards.size() < Roster.PARTIES[0].size():
 				var width: float = 768.0 / Roster.PARTIES[0].size()
 				var tile := panel(Rect2(18 + cards.size() * width, 564, width - 8, 178))
-				label(
+				card.nameplate = label(
 					tile, "%s  %s  %d★" % [stats.title, stats.name, stats.rarity], 10, 4, 15, BLUE
 				)
 				card.hp = label(tile, "", 165, 5, 13, Color.WHITE)
@@ -125,6 +131,25 @@ func _ready() -> void:
 			cards.append(card)
 	add_inspection()
 	restart()
+	if profile:
+		button(self, "DEV · Profile", Rect2(239, 20, 110, 40), open_dev)
+		developer = preload("res://player/dev_panel.gd").new()
+		place(self, developer, Rect2(0, 0, 1120, 760))
+		developer.setup(self, profile)
+		developer.dismissed.connect(on_return)
+		if profile.files.locked or not profile.message in ["", "Created a new local profile."]:
+			open_dev()
+
+
+func open_dev():
+	developer.open()
+
+
+func on_return(rebuild: bool):
+	if rebuild:
+		restart()
+	else:
+		refresh()
 
 
 func restart() -> void:
@@ -136,7 +161,7 @@ func restart() -> void:
 	add_child(field)
 	move_child(field, 0)
 	field.position.y = 76
-	battle = Battle.new(Roster.PARTIES)
+	battle = Battle.new([profile.combat_party(), Roster.PARTIES[1]] if profile else Roster.PARTIES)
 	field.bind(battle)
 	field.render_at(0)
 	battle.logged.connect(write_log)
@@ -215,6 +240,7 @@ func refresh() -> void:
 			"%s  %s  ·  %s\n%s" % [hero.title, hero.name, capacity, Inspect.classification(hero)]
 		)
 		if card.action:
+			card.nameplate.text = "%s  %s  %d★" % [hero.title, hero.name, hero.rarity]
 			card.hp.text = "%d / %d" % [unit.hp, unit.stats.hp] if unit.hp else "OUT"
 			card[0].value = 100.0 * unit.hp / unit.stats.hp
 			card[1].value = unit.initiative
@@ -324,6 +350,9 @@ func close_inspector() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		if developer and developer.visible:
+			developer.close()
+			return
 		close_inspector()
 
 

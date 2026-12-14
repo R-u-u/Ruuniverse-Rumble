@@ -10,3 +10,5 @@ window/stretch/aspect="keep"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.04,0.065,0.11,1)
+[autoload]
+PlayerSession="*res://player/session.gd"
