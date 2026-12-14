@@ -1,6 +1,7 @@
 extends RefCounted
 
 var definition: Dictionary
+var instance_id := ""
 var level := 1
 var prestige := 0
 var equipment := {}
