@@ -1,8 +1,14 @@
-# Ruuniverse Rumble · Build 5
+# Ruuniverse Rumble · Build 6.0
+
+## Build 6.0 · Stat resolution
+
+[Implementation, provisional tuning and manual acceptance](docs/BUILD6_0.md) · [Full Build 6 specification](docs/BUILD6_SPECIFICATION.md) · [Historical Build 5 audit](docs/PROGRESSION_READINESS.md)
+
+Only 6.0 is implemented. The same permanent calculation now serves Heroes, Party and combat. No upgrade transactions or new inventory records exist. Schema 2 is unchanged. Subdivisions 6.1–6.4 require separate approval.
 
 ## Combat UI hotfix
 
-See [the Build 4.1 HP and shield test guide](docs/BUILD4_1_HOTFIX.md). HP and maximum HP come directly from the fighter. The HUD and overhead displays update on vitals_changed. Shield layers share a limit of 300% of effective maximum HP, configured by SHIELD_CAP_MULTIPLIER in combat/fighter.gd. A cap decrease trims newest shielding first. Healing and shielding remain independent. The blue strip represents the fraction of total capacity used and leaves HP visible.
+See [the Build 4.1 HP and shield test guide](docs/BUILD4_1_HOTFIX.md). HP and maximum HP come directly from the fighter. The HUD and overhead displays update on vitals_changed. Shield layers share a limit of 300% of effective maximum HP, configured by SHIELD_CAP_MULTIPLIER in data/balance.gd. A cap decrease trims newest shielding first. Healing and shielding remain independent. The blue strip represents the fraction of total capacity used and leaves HP visible.
 
 ## Play
 
@@ -90,7 +96,7 @@ All six heroes are disposable test fixtures. The allied Tank, Striker (physical 
 | combat/fighter.gd | One battle only. Owns resolved abilities, effective stats, current HP, initiative, energy, cooldown timestamps and active effects. |
 | combat/battle.gd | Advances combat, selects targets through combat/targets.gd, applies effects and dispatches passive reactions. |
 
-Growth (+5 HP and +1 ATK per level in the demo) and milestone maps are metadata only. Build 4 persists these hero records without enabling upgrades, unlocks or an economy.
+Build 6.0 applies authored stat growth (+5 HP and +1 ATK per level in the demo), cumulative Level milestone bonuses and compounded Prestige. Ability growth and ability milestones remain inactive.
 
 ### Add a hero
 
@@ -114,9 +120,9 @@ Each action has an ID, title, description and ordered effects. Options include e
 
 ### Provisional calculations
 
-All numbers here and in data/roster.gd are sandbox tuning. Change effect strengths, growth and costs there. Battle constants, the rules dictionary and the seeded generator (default 42) control simulation defaults.
+Shared progression and combat parameters live in data/balance.gd. Author hero-specific stats and abilities in data/roster.gd. The default battle seed is 42.
 
-- For each stat, add flat amounts to base, then multiply by one plus the sum of percentage fractions. Recompute on modifier changes. Round maximum HP to at least 1, clamp current HP to the maximum and floor speed at 0.01. Persistent and timed contributions share this calculation. Remove a source with fighter.remove(source), optionally narrowing to an effect ID.
+- Use data/stat_resolver.gd for permanent and effective stats. Add temporary flats to uncapped permanent stats, then multiply by one plus summed temporary percentages. Apply caps once. Recompute on modifier changes. Round maximum HP to at least 1, clamp current HP to the maximum and floor speed at 0.01. Remove a source with fighter.remove(source), optionally narrowing to an effect ID.
 - Keys are hp (maximum HP), attack (ATK), mag (MAG), defense (DEF), res (RES), speed (SPD), crit (CRIT), cdmg (CDMG), acc (ACC), eva (EVA), ten (TEN) and agr (AGR). Current HP, energy and initiative are separate.
 - SPD fills 100 initiative per turn at SPD points per second. Each basic earns 20 energy, capped at 100. Catalysts cost 40 or 60. Climaxes cost 100 with a six-second cooldown. Energy changes clamp to 0–100. Direct initiative changes clamp to 0–99.999 to keep a positive delay before the next basic.
 - Hit chance is ACC minus EVA plus an optional accuracy bonus (0). Roll CRIT on hit. TEN can resist effects marked harmful. Probabilities saturate at 0 and 1. Default ACC is 1, EVA, TEN and CRIT are 0, CDMG is 1.5 and AGR is 10. Tests force misses and criticals.
@@ -153,10 +159,11 @@ godot --headless -s tests/persistence.gd
 godot --headless -s tests/loop.gd
 godot --headless -s tests/vitals.gd
 godot --headless -s tests/management.gd
+godot --headless -s tests/stat_resolution.gd
 godot --headless --quit-after 10
 ```
 
-The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback, persistence, the hub loop, HP and shield displays, and management screens. The last starts the hub briefly. Check every command for script errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
+The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback, persistence, the hub loop, HP and shield displays, management screens and stat resolution. The last starts the hub briefly. Check every command for script errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
 
 ## Arena and timing
 

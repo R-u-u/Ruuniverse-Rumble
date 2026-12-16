@@ -154,7 +154,7 @@ func _draw() -> void:
 			13,
 			Color("88c8ff")
 		)
-	draw_rect(Rect2(-28, -88, BAR_WIDTH * unit.initiative / 100.0, 3), Color("ffda8c"))
+	draw_rect(Rect2(-28, -88, BAR_WIDTH * unit.initiative_fraction(), 3), Color("ffda8c"))
 	if not unit.effects.is_empty():
 		var marks := PackedStringArray()
 		for e in unit.effects:

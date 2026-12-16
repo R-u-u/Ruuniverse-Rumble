@@ -16,6 +16,8 @@ static func make(
 		"condition": {},
 		"animation": "",
 		"visual": null,
+		"growth": {},
+		"prestige_modifications": {},
 		"milestones": {}
 	}
 	ability.merge(options, true)

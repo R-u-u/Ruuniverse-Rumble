@@ -10,9 +10,10 @@ signal triggered(event: String, unit: Fighter)
 
 const Fighter = preload("res://combat/fighter.gd")
 const Targets = preload("res://combat/targets.gd")
-const THRESHOLD = 100.0
-const ENERGY_GAIN = 20
-const ENERGY_CAP = 100
+const Config = preload("res://data/balance.gd")
+const THRESHOLD = Config.INITIATIVE
+const ENERGY_GAIN = Config.ENERGY_GAIN
+const ENERGY_CAP = Config.ENERGY_CAP
 const EPS = 0.0000001
 var units: Array[Fighter] = []
 var winner := -1
@@ -23,7 +24,7 @@ var rng := RandomNumberGenerator.new()
 var pending := []
 var opening := []
 var starting := true
-var rules := {"minimum": 1, "mitigation": 1.0, "accuracy_bonus": 0.0}
+var rules := Config.RULES.duplicate()
 
 
 func _init(parties: Array, seed_value := 42):
@@ -140,8 +141,13 @@ func roll(chance: float) -> bool:
 	return chance >= 1 or (chance > 0 and rng.randf() < chance)
 
 
+# Keep any future resistance cooldown and post-resist effects local to combat.
+func resisted(target, spec: Dictionary) -> bool:
+	return spec.get("harmful", false) and roll(target.stats.ten)
+
+
 func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
-	if target.hp <= 0 or (spec.get("harmful", false) and roll(target.stats.ten)):
+	if target.hp <= 0 or resisted(target, spec):
 		return
 	var e := spec.duplicate(true)
 	e.origin = unit.skills[slot].title if unit.skills.has(slot) else id
@@ -175,7 +181,9 @@ func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
 			report(unit, target, origin, "%+d energy" % (target.energy - previous))
 		"initiative":
 			var previous = target.initiative
-			target.initiative = clampf(target.initiative + amount, 0, THRESHOLD - 0.001)
+			target.initiative = clampf(
+				target.initiative + amount, 0, THRESHOLD - Config.INITIATIVE_MARGIN
+			)
 			report(unit, target, origin, "%+.1f initiative" % (target.initiative - previous))
 		"remove":
 			for old in target.effects.duplicate():
@@ -289,7 +297,7 @@ func advance(delta: float) -> void:
 				if not unit.effects.has(e) or unit.hp <= 0:
 					continue
 				if e.tick <= elapsed + EPS and e.tick <= e.end + EPS:
-					e.tick += maxf(0.01, e.get("interval", 1))
+					e.tick += maxf(Config.MIN_EFFECT_TIME, e.get("interval", Config.TICK_INTERVAL))
 					if e.type == "hot":
 						heal(unit, e.amount, units[e.owner], e.origin)
 					else:

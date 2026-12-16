@@ -2,11 +2,13 @@ extends RefCounted
 
 signal vitals_changed
 
-const SHIELD_CAP_MULTIPLIER = 3.0
+const Resolver = preload("res://data/stat_resolver.gd")
+const Config = preload("res://data/balance.gd")
+const SHIELD_CAP_MULTIPLIER = Config.SHIELD_CAP_MULTIPLIER
 const Owned = preload("res://data/owned.gd")
-const KEYS = [
-	"hp", "attack", "mag", "defense", "res", "speed", "crit", "cdmg", "acc", "eva", "ten", "agr"
-]
+const KEYS = Config.STATS
+var permanent: Dictionary
+var breakdown := {}
 var hero: Dictionary
 var stats: Dictionary
 var skills := {}
@@ -32,25 +34,16 @@ func _init(entry, team: int, index: int):
 	for key in ["basic", "catalyst", "passive1", "passive2", "climax"]:
 		skills[key] = owned.resolve(key)
 	stats = hero.duplicate()
-	hp = hero.hp
+	permanent = Resolver.permanent(hero, owned)
+	recalculate()
+	hp = stats.hp
 	for mod in owned.modifiers:
 		add(mod, mod.source, 0.0)
-	recalculate()
 	hp = int(stats.hp)
 
 
 func recalculate() -> void:
-	stats = hero.duplicate()
-	for key in KEYS:
-		var flat := 0.0
-		var percent := 0.0
-		for e in effects:
-			if e.get("stat") == key:
-				flat += e.get("amount", 0)
-				percent += e.get("percent", 0)
-		stats[key] = (hero[key] + flat) * (1 + percent)
-	stats.hp = maxi(1, roundi(stats.hp))
-	stats.speed = maxf(0.01, stats.speed)
+	stats.merge(Resolver.effective(permanent, effects, breakdown), true)
 	# Retain the oldest layers first, matching absorption order. A later HP
 	# increase must never resurrect discarded shield points.
 	var room := shield_cap()
@@ -68,6 +61,10 @@ func shield_cap() -> int:
 	return floori(stats.hp * SHIELD_CAP_MULTIPLIER)
 
 
+func initiative_fraction() -> float:
+	return initiative / Config.INITIATIVE
+
+
 func hp_fraction() -> float:
 	return float(hp) / stats.hp
 
@@ -76,8 +73,12 @@ func add(spec: Dictionary, source: String, now: float) -> bool:
 	var e := spec.duplicate(true)
 	e.source = source
 	e.id = e.get("id", e.get("stat", e.type))
-	e.end = now + maxf(0.01, e.get("duration", INF))
-	e.tick = now + maxf(0.01, e.get("interval", 1.0)) if e.type in ["hot", "dot"] else INF
+	e.end = now + maxf(Config.MIN_EFFECT_TIME, e.get("duration", INF))
+	e.tick = (
+		now + maxf(Config.MIN_EFFECT_TIME, e.get("interval", Config.TICK_INTERVAL))
+		if e.type in ["hot", "dot"]
+		else INF
+	)
 	var same := effects.filter(func(old): return old.id == e.id and old.source == source)
 	var refresh := same.size() >= maxi(1, e.get("limit", 1))
 	if refresh and e.get("stack", "refresh") == "ignore":

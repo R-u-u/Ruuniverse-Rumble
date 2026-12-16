@@ -223,8 +223,11 @@ func refresh() -> void:
 		selectors[i].notice.visible = selected < 0
 		if card.action:
 			card.nameplate.text = "%s  %s  %d★" % [hero.title, hero.name, hero.rarity]
-			card[1].value = unit.initiative
-			card.energy.text = "Energy %d/100      Initiative %d%%" % [unit.energy, unit.initiative]
+			card[1].value = unit.initiative_fraction() * 100.0
+			card.energy.text = (
+				"Energy %d/%d      Initiative %d%%"
+				% [unit.energy, Battle.ENERGY_CAP, card[1].value]
+			)
 			var active := PackedStringArray()
 			for e in unit.effects:
 				if e.type == "shield":
