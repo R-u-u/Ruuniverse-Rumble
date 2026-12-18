@@ -1,10 +1,16 @@
-# Ruuniverse Rumble · Build 6.0
+# Ruuniverse Rumble · Build 6.5
 
 ## Build 6.0 · Stat resolution
 
 [Implementation, provisional tuning and manual acceptance](docs/BUILD6_0.md) · [Full Build 6 specification](docs/BUILD6_SPECIFICATION.md) · [Historical Build 5 audit](docs/PROGRESSION_READINESS.md)
 
-Only 6.0 is implemented. The same permanent calculation now serves Heroes, Party and combat. No upgrade transactions or new inventory records exist. Schema 2 is unchanged. Subdivisions 6.1–6.4 require separate approval.
+## Builds 6.1–6.5 · Progression and results
+
+[Testing, configuration and implementation notes](docs/BUILD6_TESTING.md) · [6.5 requirements](docs/BUILD6_5_SPECIFICATION.md)
+
+The creative director authorized 6.1 through 6.4 together with 6.5. These sections supersede the historical approval markers in earlier documents. Schema 2 remains unchanged. All five builds await manual review. Heroes opens one page per instance with Overview & Level, Abilities, Prestige, Equipment and Skins. The last two are read-only. Use DEV · Profile → Progression lab for testing. No rewards or enemy ability automation.
+
+Level, Prestige and ability purchases share player/upgrades.gd. Profile.upgrade recomputes the quote and writes one validated candidate. Previews and combat use the 6.0 stat resolver and data/skill_resolver.gd. data/economy.gd contains costs and resource definitions. data/demo_tracks.gd contains provisional skill examples. The new reports read transient per-fighter counters and the last 60 actual targeting decisions. They never persist combat state.
 
 ## Combat UI hotfix
 
@@ -16,7 +22,7 @@ See [the Build 4.1 HP and shield test guide](docs/BUILD4_1_HOTFIX.md). HP and ma
 2. Open the project and press **F5**. The hub loads your existing profile. Choose **Combat Arena** to start the encounter. The examples below use Tank, Striker and Mage in that order. Blue units start on the left. Hover over a party card for stats. Green shows health, blue shows initiative and gold shows energy.
 3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Check the log for 21 damage against B1 if B1 is still alive. Alternatively, save 100 energy for Climax. Hover over either control for its requirements.
 4. Try **Pause**, **Resume** and the speed buttons. Pause freezes combat and disables specials. Restart clears the log and returns to a fresh running battle at 1×.
-5. Try a hands-off run at 4×. Expect defeat around 62.16 battle seconds. Restart and click specials as soon as they become available to win. The final result stays visible until restart. Press **F8** in the editor to stop.
+5. Try a hands-off run at 4×. Expect defeat around 62.16 battle seconds. Restart and click specials as soon as they become available to win. The report offers Retry Battle and Return to Hub. These timings assume Level 1 P0 and unmodified abilities. Press **F8** in the editor to stop.
 
 ## Build 5 · Hub and management
 
@@ -25,22 +31,22 @@ Follow the [Build 5 acceptance guide](docs/BUILD5_TESTING.md). Existing Build 4 
 - ui/hub.tscn reads PlayerSession.profile on entry and refreshes the player, currency row and saved formation on return. Heroes, Party, Inventory and Combat Arena are registered in a scrollable two-column grid. To add an approved destination, add a title and handler to the routes dictionary and pass a fresh view to enter. Each view receives the session profile and emits return_requested. DEV · Profile remains separate. Recovery warnings stay on the hub.
 - ui/screen.gd provides shared control styling and a currency row driven by Schema.MONEY. ui/management.gd supplies Back to hub, Escape, confirmations, filters, selectable cards, empty messages and separate scrolling regions for lists and details. Each visit builds one card per record. Selection and filtering update on input, with no per-card polling. Very large collections may eventually need card recycling.
 - ui/hero_browser.gd builds both rosters from a snapshot, reuses the placeholder arena dummy and marks active slots, reserves and locked records. The outline indicates the inspected instance. ui/heroes.gd derives filters from owned records. Filters intersect. Level and rarity sort highest first, archetype alphabetically, with name and instance ID breaking ties. Filtering selects the first match and never changes the party.
-- ui/inspection.gd formats rarity, archetype, statistics and actions. Owned views show saved level, Prestige, the four ability levels, equipped slot references and selected skin. Basic attacks have no separate saved level. Missing gear slots and skin names are not inferred. Progression fields remain read-only.
-- ui/inventory.gd makes distinct cards for stack counts and individual equipment IDs, even for repeated items. The two record types and any supplied unique categories are filterable. Stacks have only an identifier and count. Equipment can include name, description and category in addition to level, upgrade and numeric attributes. The viewer falls back to item IDs and displays the complete instance reference in details. Only development tools can change items.
+- ui/inspection.gd formats rarity, archetype, statistics and actions. Owned views show saved level, Prestige, the four ability levels, equipped slot references and selected skin. Basic attacks have no separate saved level. Missing gear slots and skin names are not inferred. Party inspection remains read-only. Select a Heroes card for upgrades.
+- ui/inventory.gd makes distinct cards for stack counts and individual equipment IDs, even for repeated items. The two record types and any supplied unique categories are filterable. Stacks have only an identifier and count. Equipment can include name, description and category in addition to level, upgrade and numeric attributes. The viewer falls back to item IDs and displays the complete instance reference in details. The viewer cannot change items. Validated upgrades consume materials.
 - ui/party.gd edits an ordered draft of owned instance IDs. Select a hero, then choose a slot. A reserve replaces its occupant. An active hero swaps with the occupant or moves to an empty slot. Remove clears a draft slot without deleting an owned record. All three positions must be filled before Save formation calls Profile.set_party. Returning with unsaved changes requires discard confirmation. Closing the application does not commit drafts.
 - Profile.owned_copy returns a detached hero adapter. Heroes and Party inspection use a fresh fighter for effective statistics and resolved abilities, without starting a Battle or triggering passives. ui/inspection.gd formats both previews and live combat. Only the arena shows transient combat resources, activation times and effects.
-- ui/main.tscn remains the single arena scene. Each entry uses the saved party and existing opponents. Abandon to hub exits immediately. Victory or defeat changes that button to Return to hub. The hub disables and frees the outgoing scene, including its local simulation and visual effects. There is no battle save, reward or encounter selection.
+- ui/main.tscn remains the single arena scene. Each entry uses the saved party and existing opponents. Abandon to hub exits immediately. After the last animation, victory or defeat opens the results screen. The hub disables and frees the outgoing scene, including its local simulation and visual effects. There is no battle save, reward or encounter selection.
 - The formation is still three positions. A1 is forward, A2 is upper rear and A3 is lower rear. This is a provisional interface and does not add progression or other hub services.
 
 ## Persistent player state
 
-See [the ten manual acceptance tests](docs/BUILD4_TESTING.md) and [a complete example save](docs/samples/example-v2.json). The developer-only panel pauses the arena. Applying a party, loading a profile or resetting starts a fresh battle on return. Other edits resume the existing battle. Dropdowns are pending until Apply party. The snapshot updates when opened or after an operation.
+See [the ten manual acceptance tests](docs/BUILD4_TESTING.md) and [a complete example save](docs/samples/example-v2.json). The developer-only panel pauses the arena. Saving hero progression, applying a party, loading a profile or resetting starts a fresh battle on return. Other edits resume the existing battle. Dropdowns are pending until Apply party. The snapshot updates when opened or after an operation.
 
 ### Ownership and boundaries
 
 - The PlayerSession autoload in player/session.gd owns one local Profile independently of scenes. Use PlayerSession.profile from game services. Script-based tests inject a profile in an isolated directory. The combat simulation has no file access.
 - player/schema.gd supplies the starter fixture and validates data. One local random 128-bit profile ID, UTC timestamps and elapsed session milliseconds are stored. Time includes pauses and developer inspection. No offline time is counted. A normal shutdown or successful change records time since the last save.
-- The six disposable definitions remain immutable in data/roster.gd. The heroes dictionary keys are stable instance IDs scoped to this profile. Multiple keys may refer to the same definition. Starter keys are deterministic. Each record stores definition ID, level, Prestige, ability levels, equipment references, skin, unlock flag, acquisition time and source. There is no acquisition or upgrade loop.
+- The six disposable definitions remain immutable in data/roster.gd. The heroes dictionary keys are stable instance IDs scoped to this profile. Multiple keys may refer to the same definition. Starter keys are deterministic. Each record stores definition ID, level, Prestige, ability levels, equipment references, skin, unlock flag, acquisition time and source. Profile.acquire routes later copies to the matching stack. Existing records are preserved.
 - The ordered party array holds distinct unlocked instance IDs. Index zero is formation slot A1. The validator currently requires three. For five, configure PARTY_SIZE, migrate existing three-slot selections and extend the development controls and HUD. The storage model already accepts an ordered list. A transient read-only template view supplies the A-slot label so a player Healer and enemy Healer have distinct labels. Combat gets fresh Owned adapters and Fighters. Damage, active effects and resource meters never enter the profile.
 - Currency fixtures start at zero. Use balance, affordable, credit and debit. Transactions require a known currency and a positive integer. Counts and balances are limited to 2^53−1 for JSON number safety. Inventory uses count_stack, add_stack and remove_stack, plus add_unique, unique_item, unique_ids and remove_unique. Use unique_ids(item).size() for unique counts. Only explicit metadata is stored. No gear effects or rolls are applied. campaign remains empty.
 
@@ -92,16 +98,16 @@ All six heroes are disposable test fixtures. The allied Tank, Striker (physical 
 | Layer | Responsibility |
 | --- | --- |
 | data/roster.gd | Recursively read-only dictionaries with stable id, short title, display name, description, innate rarity (1–6), role, tags, growth, base stats, default target, visual preset and five action records. |
-| data/owned.gd | One in-memory copy per owner. Reserves level (1), Prestige (0), equipment, skin, ability levels and source modifiers. Resolve replacements first, then copy the ability, assign level and apply field patches. |
+| data/owned.gd | One in-memory copy per owner. Reserves level (1), Prestige (0), equipment, skin, ability levels and source modifiers. Resolve Level growth and milestones, Prestige, explicit replacements and runtime patches on detached copies. |
 | combat/fighter.gd | One battle only. Owns resolved abilities, effective stats, current HP, initiative, energy, cooldown timestamps and active effects. |
 | combat/battle.gd | Advances combat, selects targets through combat/targets.gd, applies effects and dispatches passive reactions. |
 
-Build 6.0 applies authored stat growth (+5 HP and +1 ATK per level in the demo), cumulative Level milestone bonuses and compounded Prestige. Ability growth and ability milestones remain inactive.
+Build 6.0 applies authored stat growth (+5 HP and +1 ATK per level in the demo), cumulative Level milestone bonuses and compounded Prestige. From 6.3, all four special tracks also resolve independent authored growth.
 
 ### Add a hero
 
 1. Copy a complete hero(...) entry in data/roster.gd and replace one existing test slot. The field fits five per side. The bottom cards are designed for three.
-2. Choose a unique permanent code independent of party position. The helper derives the demo ID and ability IDs from this code. Keep it stable if you change the display name. Set role, rarity, HP, ATK, DEF, SPD and visual preset. The helper defaults the name to the role, MAG to ATK and RES to DEF. Adjust additional fields in the row before freeze(row) or provide a separate factory returning the same schema.
+2. Choose a unique permanent code independent of party position. The helper derives the demo ID and ability IDs from this code. Keep it stable if you change the display name. Pass base AGR immediately after the code. Set role, rarity, HP, ATK, DEF, SPD and visual preset. The helper defaults the name to the role, MAG to ATK and RES to DEF. Adjust additional fields in the row before freeze(row) or provide a separate factory returning the same schema.
 3. Choose a basic effect, a Catalyst array (name, description, cost, effects, optional target), two passive arrays (name, event, effect, target) and a Climax array (name, description, effects, target). Keep individual choices in the data layer. Run all suites and check the new hero in the arena.
 
 ### Define an ability
@@ -124,8 +130,8 @@ Shared progression and combat parameters live in data/balance.gd. Author hero-sp
 
 - Use data/stat_resolver.gd for permanent and effective stats. Add temporary flats to uncapped permanent stats, then multiply by one plus summed temporary percentages. Apply caps once. Recompute on modifier changes. Round maximum HP to at least 1, clamp current HP to the maximum and floor speed at 0.01. Remove a source with fighter.remove(source), optionally narrowing to an effect ID.
 - Keys are hp (maximum HP), attack (ATK), mag (MAG), defense (DEF), res (RES), speed (SPD), crit (CRIT), cdmg (CDMG), acc (ACC), eva (EVA), ten (TEN) and agr (AGR). Current HP, energy and initiative are separate.
-- SPD fills 100 initiative per turn at SPD points per second. Each basic earns 20 energy, capped at 100. Catalysts cost 40 or 60. Climaxes cost 100 with a six-second cooldown. Energy changes clamp to 0–100. Direct initiative changes clamp to 0–99.999 to keep a positive delay before the next basic.
-- Hit chance is ACC minus EVA plus an optional accuracy bonus (0). Roll CRIT on hit. TEN can resist effects marked harmful. Probabilities saturate at 0 and 1. Default ACC is 1, EVA, TEN and CRIT are 0, CDMG is 1.5 and AGR is 10. Tests force misses and criticals.
+- SPD fills 100 initiative per turn at SPD points per second. Each basic earns 20 energy, capped at 100. Base Catalysts cost 40 or 60. Tank P3 changes Guard break to 50. Climaxes cost 100 with a six-second cooldown. Energy changes clamp to 0–100. Direct initiative changes clamp to 0–99.999 to keep a positive delay before the next basic.
+- Hit chance is ACC minus EVA plus an optional accuracy bonus (0). Roll CRIT on hit. TEN can resist effects marked harmful. Probabilities saturate at 0 and 1. Default ACC is 1, EVA, TEN and CRIT are 0. CDMG is 1.5. Tank has 30 AGR, Striker 15, Assassin 5 and other test heroes 10. Tests force misses and criticals.
 - Round amount plus scale times the scaling stat. Physical uses ATK, magical and healing use MAG. Override with scaling. Multiply by CDMG on a critical, subtract DEF or RES times mitigation (1), round and apply a minimum of 1 before shields. Consume oldest shields first and cap HP loss at remaining HP. Healing stops at maximum HP. Periodic effects snapshot their amount and skip hit, critical and defense rolls.
 
 ### Effects and targeting
@@ -160,10 +166,12 @@ godot --headless -s tests/loop.gd
 godot --headless -s tests/vitals.gd
 godot --headless -s tests/management.gd
 godot --headless -s tests/stat_resolution.gd
+godot --headless -s tests/progression.gd
+godot --headless -s tests/outcomes.gd
 godot --headless --quit-after 10
 ```
 
-The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback, persistence, the hub loop, HP and shield displays, management screens and stat resolution. The last starts the hub briefly. Check every command for script errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
+The first command checks the current sample balance, timing, controls, damage, log and results. Expect **Failures: 0**. The following suites check presentation, combat systems, feedback, persistence, the hub loop, HP and shield displays, management, stat resolution, progression, targeting and results. The last starts the hub briefly. Check every command for script errors. If you change sample stats, review the expected damage and outcomes in tests/run.gd.
 
 ## Arena and timing
 
