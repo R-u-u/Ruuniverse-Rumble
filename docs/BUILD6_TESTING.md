@@ -11,3 +11,13 @@ In Heroes click a card. The left side identifies the owned record. Choose +1, en
 - [ ] Return to the collection and compare the selected hero with Party and combat.
 
 See [the specification](BUILD6_SPECIFICATION.md) for all six rates and gates. data/economy.gd defines the material catalog, stable IDs and per-step rounding. player/upgrades.gd quotes from the current snapshot. player/profile.gd recomputes costs at purchase and commits a single candidate. No conversion is active. Hero pages in ui/hero_page.gd use the 6.0 resolver. Inventory uses display names when available. Run godot --headless -s tests/progression.gd. The first stage passed 29 checks and the existing 1,063 management checks.
+
+## 6.2 · Fusion
+
+Use DEV · Profile → Test resources to bring each test stack to at least 1,000. In Heroes → Tank → Prestige check the current and projected stats. Scroll for the breakdown. Fuse one stage at a time.
+
+- [ ] P1 for Rare Tank uses two Tank copies and three Nectar. Check inventory after buying. Ambrosia stays unchanged.
+- [ ] At P3 Guard break costs 50 energy. At P6 it also returns 5 energy. Check retained Level, abilities and party after restart. No further fusion is available.
+- [ ] A missing stack blocks the entire transaction. There is no Level prerequisite.
+
+These Tank changes are provisional fixtures only. data/economy.gd uses the specified incremental copy table and provisional Nectar equal to stars × target stage. Profile.acquire unlocks or creates the first playable record and routes repeats to hero-copy/<definition>. No summoning interface exists. Historical ownership records stay intact. Missing stacks count as zero. data/skill_resolver.gd applies authored patches to detached skill copies. Tests passed 48 progression and 1,063 management checks.
