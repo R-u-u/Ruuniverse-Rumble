@@ -1,4 +1,10 @@
-# Ruuniverse Rumble · Build 6.5
+# Ruuniverse Rumble · Build 6.6
+
+## Visual foundation
+
+[Review guide, screenshots, asset paths and acceptance tests](docs/BUILD6_6.md) · [Visual brief](docs/BUILD6_6_SPECIFICATION.md)
+
+The shared Boreal theme uses Cinzel for titles and Inter for controls and statistics. Management uses Blackwood surfaces. The hub, arena and report use Midnight. Rarity appears in color and stars, Prestige in brass diamonds and a number. The arena hides the combat log until you choose **DEV log**. For targeting and stat diagnostics use **DEV → Progression lab**. This pass changes presentation only and retains schema 2.
 
 ## Build 6.0 · Stat resolution
 
@@ -8,7 +14,7 @@
 
 [Testing, configuration and implementation notes](docs/BUILD6_TESTING.md) · [6.5 requirements](docs/BUILD6_5_SPECIFICATION.md)
 
-The creative director authorized 6.1 through 6.4 together with 6.5. These sections supersede the historical approval markers in earlier documents. Schema 2 remains unchanged. All five builds await manual review. Heroes opens one page per instance with Overview & Level, Abilities, Prestige, Equipment and Skins. The last two are read-only. Use DEV · Profile → Progression lab for testing. No rewards or enemy ability automation.
+The creative director authorized 6.1 through 6.4 together with 6.5. These sections supersede the historical approval markers in earlier documents. Schema 2 remains unchanged. Heroes opens one page per instance with Overview & Level, Abilities, Prestige, Equipment and Skins. The last two are read-only. Use DEV · Profile → Progression lab for testing. No rewards or enemy ability automation.
 
 Level, Prestige and ability purchases share player/upgrades.gd. Profile.upgrade recomputes the quote and writes one validated candidate. Previews and combat use the 6.0 stat resolver and data/skill_resolver.gd. data/economy.gd contains costs and resource definitions. data/demo_tracks.gd contains provisional skill examples. The new reports read transient per-fighter counters and the last 60 actual targeting decisions. They never persist combat state.
 
@@ -20,7 +26,7 @@ See [the Build 4.1 HP and shield test guide](docs/BUILD4_1_HOTFIX.md). HP and ma
 
 1. Extract the full ZIP. Open Godot 4 (tested with 4.7.2 standard), choose **Import** and select the extracted project.godot.
 2. Open the project and press **F5**. The hub loads your existing profile. Choose **Combat Arena** to start the encounter. The examples below use Tank, Striker and Mage in that order. Blue units start on the left. Hover over a party card for stats. Green shows health, blue shows initiative and gold shows energy.
-3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Check the log for 21 damage against B1 if B1 is still alive. Alternatively, save 100 energy for Climax. Hover over either control for its requirements.
+3. Watch A2 act first, just after 2 seconds. When A2 has 40 energy, click **Pulse**. Open **DEV log** and check for 21 damage against B1 if B1 is still alive. Alternatively, save 100 energy for Climax. Hover over either control for its requirements.
 4. Try **Pause**, **Resume** and the speed buttons. Pause freezes combat and disables specials. Restart clears the log and returns to a fresh running battle at 1×.
 5. Try a hands-off run at 4×. Expect defeat around 62.16 battle seconds. Restart and click specials as soon as they become available to win. The report offers Retry Battle and Return to Hub. These timings assume Level 1 P0 and unmodified abilities. Press **F8** in the editor to stop.
 
@@ -28,11 +34,11 @@ See [the Build 4.1 HP and shield test guide](docs/BUILD4_1_HOTFIX.md). HP and ma
 
 Follow the [Build 5 acceptance guide](docs/BUILD5_TESTING.md). Existing Build 4 and 4.1 profiles use the same local directory and schema 2. There is no migration or new save field.
 
-- ui/hub.tscn reads PlayerSession.profile on entry and refreshes the player, currency row and saved formation on return. Heroes, Party, Inventory and Combat Arena are registered in a scrollable two-column grid. To add an approved destination, add a title and handler to the routes dictionary and pass a fresh view to enter. Each view receives the session profile and emits return_requested. DEV · Profile remains separate. Recovery warnings stay on the hub.
+- ui/hub.tscn reads PlayerSession.profile on entry and refreshes the player, currency row and saved formation on return. Heroes, Party, Inventory and Combat Arena are shown in a row of four navigation panels. To add an approved destination, add a title and handler to the routes dictionary and pass a fresh view to enter. Each view receives the session profile and emits return_requested. DEV · Profile remains separate. Recovery warnings stay on the hub.
 - ui/screen.gd provides shared control styling and a currency row driven by Schema.MONEY. ui/management.gd supplies Back to hub, Escape, confirmations, filters, selectable cards, empty messages and separate scrolling regions for lists and details. Each visit builds one card per record. Selection and filtering update on input, with no per-card polling. Very large collections may eventually need card recycling.
-- ui/hero_browser.gd builds both rosters from a snapshot, reuses the placeholder arena dummy and marks active slots, reserves and locked records. The outline indicates the inspected instance. ui/heroes.gd derives filters from owned records. Filters intersect. Level and rarity sort highest first, archetype alphabetically, with name and instance ID breaking ties. Filtering selects the first match and never changes the party.
-- ui/inspection.gd formats rarity, archetype, statistics and actions. Owned views show saved level, Prestige, the four ability levels, equipped slot references and selected skin. Basic attacks have no separate saved level. Missing gear slots and skin names are not inferred. Party inspection remains read-only. Select a Heroes card for upgrades.
-- ui/inventory.gd makes distinct cards for stack counts and individual equipment IDs, even for repeated items. The two record types and any supplied unique categories are filterable. Stacks have only an identifier and count. Equipment can include name, description and category in addition to level, upgrade and numeric attributes. The viewer falls back to item IDs and displays the complete instance reference in details. The viewer cannot change items. Validated upgrades consume materials.
+- ui/hero_browser.gd builds both rosters from a snapshot, shares the portrait and Prestige components and marks active slots, reserves and locked records in Party. The outline indicates the inspected instance. ui/heroes.gd derives filters from owned records. Filters intersect. Level and rarity sort highest first, archetype alphabetically, with name and instance ID breaking ties. Filtering selects the first match and never changes the party.
+- ui/inspection.gd formats rarity, archetype, statistics and actions. Owned views show saved level, Prestige, the four ability levels, equipped slot labels and selected skin. Basic attacks have no separate saved level. Missing gear slots and skin names are not inferred. Party inspection remains read-only. Select a Heroes card for upgrades.
+- ui/inventory.gd makes distinct cards for stack counts and individual equipment IDs, even for repeated items. The two record types and any supplied unique categories are filterable. Stacks have only an identifier and count. Equipment can include name, description and category in addition to level, upgrade and numeric attributes. The viewer falls back to the item key if no display name exists. Instance identifiers remain in the developer profile snapshot. The viewer cannot change items. Validated upgrades consume materials.
 - ui/party.gd edits an ordered draft of owned instance IDs. Select a hero, then choose a slot. A reserve replaces its occupant. An active hero swaps with the occupant or moves to an empty slot. Remove clears a draft slot without deleting an owned record. All three positions must be filled before Save formation calls Profile.set_party. Returning with unsaved changes requires discard confirmation. Closing the application does not commit drafts.
 - Profile.owned_copy returns a detached hero adapter. Heroes and Party inspection use a fresh fighter for effective statistics and resolved abilities, without starting a Battle or triggering passives. ui/inspection.gd formats both previews and live combat. Only the arena shows transient combat resources, activation times and effects.
 - ui/main.tscn remains the single arena scene. Each entry uses the saved party and existing opponents. Abandon to hub exits immediately. After the last animation, victory or defeat opens the results screen. The hub disables and frees the outgoing scene, including its local simulation and visual effects. There is no battle save, reward or encounter selection.
@@ -157,6 +163,7 @@ combat/battle.gd owns a fresh set of fighters per battle. It advances to each at
 From the extracted project directory with Godot on your command path, run
 
 ```sh
+godot --headless --import
 godot --headless --script tests/run.gd
 godot --headless -s tests/presentation.gd
 godot --headless -s tests/systems.gd
@@ -168,6 +175,7 @@ godot --headless -s tests/management.gd
 godot --headless -s tests/stat_resolution.gd
 godot --headless -s tests/progression.gd
 godot --headless -s tests/outcomes.gd
+godot --headless -s tests/visual.gd
 godot --headless --quit-after 10
 ```
 

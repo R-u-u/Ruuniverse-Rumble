@@ -18,7 +18,8 @@ var overlay_until := -INF
 var sample_time := 0.0
 var moving := false
 const BAR_WIDTH = 84.0
-const SHIELD_BLUE = Color("368aff")
+const B = preload("res://ui/boreal.gd")
+const SHIELD_BLUE = B.SHIELD
 
 
 func hp_width() -> float:
@@ -127,16 +128,16 @@ func _draw() -> void:
 		draw_arc(Vector2(0, -38), 34, 0, TAU, 36, Color("ffe69c"), 3, true)
 	if unit.hp <= 0:
 		return
-	draw_rect(Rect2(-61, -113, 122, 32), Color("101729ef"))
-	draw_string(ThemeDB.fallback_font, Vector2(-56, -91), unit.stats.title, 0, 30, 13, tint)
-	draw_rect(Rect2(-28, -103, BAR_WIDTH, 11), Color("38425a"))
-	draw_rect(Rect2(-28, -103, hp_width(), 11), tint)
+	draw_rect(Rect2(-61, -113, 122, 32), B.MIDNIGHT)
+	draw_string(B.BASE.default_font, Vector2(-56, -91), unit.stats.title, 0, 30, 13, tint)
+	draw_rect(Rect2(-28, -103, BAR_WIDTH, 11), B.CYAN)
+	draw_rect(Rect2(-28, -103, hp_width(), 11), B.GREEN)
 	# The upper edge is reserved for shielding, leaving HP readable underneath.
 	if unit.shield() > 0:
-		draw_rect(Rect2(-28, -109, BAR_WIDTH, 5), Color("253c62"))
+		draw_rect(Rect2(-28, -109, BAR_WIDTH, 5), B.TARN)
 		draw_rect(Rect2(-28, -109, shield_width(), 5), SHIELD_BLUE)
 		draw_string_outline(
-			ThemeDB.fallback_font,
+			B.BASE.default_font,
 			Vector2(-38, -118),
 			"Shield %d" % unit.shield(),
 			0,
@@ -146,15 +147,15 @@ func _draw() -> void:
 			Color("102032")
 		)
 		draw_string(
-			ThemeDB.fallback_font,
+			B.BASE.default_font,
 			Vector2(-38, -118),
 			"Shield %d" % unit.shield(),
 			0,
 			-1,
 			13,
-			Color("88c8ff")
+			B.SHIELD
 		)
-	draw_rect(Rect2(-28, -88, BAR_WIDTH * unit.initiative_fraction(), 3), Color("ffda8c"))
+	draw_rect(Rect2(-28, -88, BAR_WIDTH * unit.initiative_fraction(), 3), B.BLUE)
 	if not unit.effects.is_empty():
 		var marks := PackedStringArray()
 		for e in unit.effects:
@@ -168,5 +169,5 @@ func _draw() -> void:
 			)
 		var y := -135 if unit.shield() > 0 else -118
 		draw_string(
-			ThemeDB.fallback_font, Vector2(-43, y), " ".join(marks), 0, 125, 13, Color("ffdf91")
+			B.BASE.default_font, Vector2(-43, y), " ".join(marks), 0, 125, 13, Color("ffdf91")
 		)

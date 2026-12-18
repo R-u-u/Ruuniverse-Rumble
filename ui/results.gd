@@ -9,7 +9,8 @@ var extras: VBoxContainer
 
 
 func present(summary: Dictionary, can_leave: bool):
-	panel(Rect2(0, 0, 1120, 760)).add_theme_stylebox_override("panel", box(Color("0d1627"), 0))
+	B.fade(self, B.END)
+	mark(self, Rect2(330, 108, 440, 18), "rule", 0, B.BRASS if summary.winner == 0 else B.ASH)
 	label(self, "COMBAT ARENA     /     BATTLE REPORT", 64, 52, 16, BLUE)
 	outcome = label(
 		self,
@@ -17,9 +18,10 @@ func present(summary: Dictionary, can_leave: bool):
 		60,
 		82,
 		54,
-		GREEN if summary.winner == 0 else RED
+		GOLD if summary.winner == 0 else RED
 	)
-	label(self, "%.2f battle seconds" % summary.elapsed, 835, 110, 20, Color.WHITE)
+	outcome.theme_type_variation = "Display"
+	label(self, "%.2f seconds" % summary.elapsed, 835, 110, 20, B.IVORY)
 	var positions = [72, 277, 461, 616, 778, 933]
 	var headers = ["ALLIES", "STATUS", "DEALT", "RECEIVED", "HEALED", "SHIELDED"]
 	for i in headers.size():
@@ -32,7 +34,7 @@ func present(summary: Dictionary, can_leave: bool):
 	for record in summary.allies:
 		var row = Panel.new()
 		row.custom_minimum_size = Vector2(984, 78)
-		row.add_theme_stylebox_override("panel", box(Color("1b2a41")))
+		row.add_theme_stylebox_override("panel", B.box(B.TARN, 6, B.CYAN))
 		rows.add_child(row)
 		var fields = [
 			record.name,
@@ -43,7 +45,7 @@ func present(summary: Dictionary, can_leave: bool):
 			record.shielded
 		]
 		for i in fields.size():
-			var color = Color.WHITE
+			var color = B.IVORY
 			if i == 1:
 				color = GREEN if record.alive else RED
 			if i == 4:
@@ -67,5 +69,4 @@ func present(summary: Dictionary, can_leave: bool):
 	if can_leave:
 		hub_button = button(self, "Return to Hub", Rect2(520, 644, 255, 62), leave.emit)
 	retry_button = button(self, "Retry Battle", Rect2(792, 644, 258, 62), retry.emit)
-	retry_button.add_theme_stylebox_override("normal", box(BLUE))
-	retry_button.add_theme_color_override("font_color", INK)
+	retry_button.theme_type_variation = "Primary"

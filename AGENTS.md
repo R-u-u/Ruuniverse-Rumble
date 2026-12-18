@@ -40,3 +40,8 @@
 - Read docs/BUILD6_TESTING.md and docs/BUILD6_5_SPECIFICATION.md. The creative director authorized 6.1–6.5 together. Further implementation and merges require approval.
 - Keep resource checks and prices outside the UI. Quote and commit one complete candidate. Treat duplicate copies as definition-specific stacks. Keep ability dictionaries immutable and document patch precedence.
 - Target by effective AGR, with roster order breaking ties. Keep fixture values in definitions. Credit results at the applied HP and shield changes, including periodic effects. Run tests/progression.gd and tests/outcomes.gd along with the earlier suites.
+
+## Visual foundation
+
+- Read [the component and asset guide](docs/BUILD6_6.md). Extend ui/screen.gd or ui/management.gd, reuse the Boreal theme and keep presentation assets outside combat and save data. Pair rarity color with stars or text. Keep Prestige independent.
+- Keep raw records, targeting diagnostics and the combat log behind developer controls. Run Godot's headless import before testing a fresh checkout. Include tests/visual.gd with all existing suites.
