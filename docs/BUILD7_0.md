@@ -1,3 +1,5 @@
+> Historical 7.0 instructions. For the combined release see [Build 7.4](BUILD7_4.md).
+
 # Build 7.0 · Equipment definitions, instances and generation
 
 [Complete Build 7 brief](BUILD7_SPECIFICATION.md) · [Design and headless commands](../DESIGN.md)

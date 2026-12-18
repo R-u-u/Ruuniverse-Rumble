@@ -1,10 +1,12 @@
-# Ruuniverse Rumble · Build 7.0
+# Ruuniverse Rumble · Build 7.4
 
 ## Equipment definitions and generation
 
 [Build 7 specification](docs/BUILD7_SPECIFICATION.md) · [Build 7.0 architecture, provisional values and tests](docs/BUILD7_0.md)
 
-Only subdivision 7.0 is implemented. DEV · Profile → Add test gear adds eight samples in a single save. Inventory displays stored rolls using the Build 6.6 components. There is no equipment management transaction or combat contribution in this subdivision. The equipment placeholder in the stat resolver remains zero. Use the existing profile snapshot and stable instance IDs, and never generate gear when rendering a screen.
+[Combined 7.1–7.4 guide, provisional formulas, screenshots and acceptance tests](docs/BUILD7_4.md)
+
+The creative director authorized the remaining equipment patches together. Heroes → select hero → Equipment manages six slots. Inventory remains read-only. Use DEV · Profile for test items and resources. Schema 2 preserves original rolls. Back up your profile before testing and avoid reopening upgraded gear with 7.0.
 
 ## Build 6.0 · Stat resolution
 
@@ -14,7 +16,7 @@ Only subdivision 7.0 is implemented. DEV · Profile → Add test gear adds eight
 
 [Testing, configuration and implementation notes](docs/BUILD6_TESTING.md) · [6.5 requirements](docs/BUILD6_5_SPECIFICATION.md)
 
-The creative director authorized 6.1 through 6.4 together with 6.5. These sections supersede the historical approval markers in earlier documents. Schema 2 remains unchanged. Heroes opens one page per instance with Overview & Level, Abilities, Prestige, Equipment and Skins. The last two are read-only. Use DEV · Profile → Progression lab for testing. No rewards or enemy ability automation.
+The creative director authorized 6.1 through 6.4 together with 6.5. These sections supersede the historical approval markers in earlier documents. Schema 2 remains unchanged. Heroes opens one page per instance with Overview & Level, Abilities, Prestige, Equipment and Skins. Skins remain read-only. Equipment is functional from 7.1. Use DEV · Profile → Progression lab for testing. No rewards or enemy ability automation.
 
 Level, Prestige and ability purchases share player/upgrades.gd. Profile.upgrade recomputes the quote and writes one validated candidate. Previews and combat use the 6.0 stat resolver and data/skill_resolver.gd. data/economy.gd contains costs and resource definitions. data/demo_tracks.gd contains provisional skill examples. The new reports read transient per-fighter counters and the last 60 actual targeting decisions. They never persist combat state.
 
@@ -177,6 +179,7 @@ godot --headless -s tests/progression.gd
 godot --headless -s tests/outcomes.gd
 godot --headless -s tests/visual.gd
 godot --headless -s tests/equipment.gd
+godot --headless -s tests/gear_integration.gd
 godot --headless --quit-after 10
 ```
 

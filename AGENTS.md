@@ -43,5 +43,5 @@
 
 ## Equipment
 
-- Read docs/BUILD7_SPECIFICATION.md and docs/BUILD7_0.md. Only 7.0 is authorized. Wait for explicit developer approval before implementing each later subdivision or merging.
-- Keep catalog definitions immutable, generate once at acquisition and persist the original rolls in inventory.unique. Never reroll during inspection or loading. Preserve legacy unique records. Run the headless import for the Build 6.6 fonts and include tests/visual.gd and tests/equipment.gd in the regression run.
+- Read docs/BUILD7_SPECIFICATION.md and docs/BUILD7_0.md. The developer authorized 7.1–7.4 together. Read docs/BUILD7_4.md. Wait for explicit approval before merging or adding systems.
+- Keep catalog definitions immutable, generate once at acquisition and persist the original rolls in inventory.unique. Never reroll during inspection or loading. Preserve legacy unique records. Run the headless import for the Build 6.6 fonts and include tests/visual.gd and tests/equipment.gd in the regression run. Run tests/gear_integration.gd too. Keep assignment and upgrades atomic and resolve from acquisition rolls. Gear reactions use the battle queue.
