@@ -1,0 +1,191 @@
+extends "res://ui/management.gd"
+
+const Config = preload("res://data/balance.gd")
+const Economy = preload("res://data/economy.gd")
+const Upgrades = preload("res://player/upgrades.gd")
+const Inspect = preload("res://ui/inspection.gd")
+const Dummy = preload("res://arena/dummy.gd")
+var id: String
+var track = "level"
+var identity: Label
+var report: RichTextLabel
+var controls: Control
+var target: SpinBox
+var buy: Button
+var notice: Label
+var tabs = {}
+var upcoming: Label
+var title_label: Label
+var policy: Label
+
+
+func setup(store, key):
+	profile = store
+	id = key
+	panel(Rect2(0, 0, 1120, 760))
+	var side = panel(Rect2(22, 20, 275, 720))
+	side.add_theme_stylebox_override("panel", box(Color("101c30")))
+	var hero = profile.owned_copy(id).definition
+	var portrait = Dummy.new()
+	portrait.tint = hero.visual.get("color", BLUE)
+	portrait.scale = Vector2.ONE * 1.8
+	portrait.position = Vector2(135, 155)
+	side.add_child(portrait)
+	identity = label(side, "", 18, 173, 17, Color.WHITE)
+	identity.size = Vector2(242, 155)
+	identity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var sections = {"level": "Overview & Level"}
+	for key_name in sections:
+		tabs[key_name] = button(
+			side,
+			sections[key_name],
+			Rect2(16, 332 + tabs.size() * 56, 243, 46),
+			select.bind(key_name)
+		)
+	back_button = button(side, "‹  Hero Collection", Rect2(16, 650, 243, 48), back)
+	title_label = label(self, "", 324, 24, 26, Color.WHITE)
+	upcoming = label(self, "", 324, 71, 16, BLUE)
+	report = RichTextLabel.new()
+	report.bbcode_enabled = true
+	report.add_theme_font_size_override("normal_font_size", 17)
+	report.add_theme_constant_override("line_separation", 6)
+	place(self, report, Rect2(324, 118, 760, 430))
+	controls = Control.new()
+	place(self, controls, Rect2(324, 570, 760, 128))
+	target = SpinBox.new()
+	target.rounded = true
+	place(controls, target, Rect2(0, 0, 118, 45))
+	target.value_changed.connect(func(_value): preview())
+	button(controls, "+1", Rect2(130, 0, 74, 45), preset.bind("one"))
+	button(controls, "Next milestone", Rect2(215, 0, 164, 45), preset.bind("next"))
+	button(controls, "Max affordable", Rect2(390, 0, 170, 45), preset.bind("max"))
+	buy = button(controls, "Upgrade", Rect2(572, 0, 180, 45), purchase)
+	policy = label(controls, "", 0, 60, 16, GOLD)
+	policy.size = Vector2(752, 62)
+	policy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice = label(self, "", 324, 699, 16, GREEN)
+	notice.size = Vector2(750, 42)
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	select(track)
+
+
+func select(section: String):
+	track = section
+	notice.text = ""
+	refresh_page()
+	report.scroll_to_line(0)
+
+
+func refresh_page():
+	var owned = profile.owned_copy(id)
+	var hero = owned.definition
+	identity.text = (
+		"%s   %d★ %s\n%s\nLevel %d / %d   ·   P%d / %d\n%s"
+		% [
+			hero.name,
+			hero.rarity,
+			Config.RARITIES[hero.rarity][0],
+			Inspect.classification(hero),
+			owned.level,
+			Config.LEVEL_MAX,
+			owned.prestige,
+			Config.PRESTIGE_MAX,
+			id
+		]
+	)
+	for key in tabs:
+		tabs[key].disabled = key == track
+	title_label.text = tabs[track].text
+	var record = profile.snapshot().heroes[id]
+	var info = Upgrades.bounds(record, track)
+	var maximum = info[0] >= info[1]
+	target.set_block_signals(true)
+	target.min_value = 0
+	target.max_value = info[1]
+	target.min_value = min(info[1], info[0] + 1)
+	target.value = target.min_value
+	target.set_block_signals(false)
+	controls.visible = not maximum and record.unlocked
+	report.size.y = 430 if controls.visible else 560
+	upcoming.text = "Current %d / %d    ·    " % [info[0], info[1]]
+	if maximum:
+		upcoming.text += "Maximum reached"
+	elif not record.unlocked:
+		upcoming.text += "Locked"
+	else:
+		upcoming.text += (
+			"Next milestone %d    ·    Choose a target below" % Upgrades.next_gate(record, track)
+		)
+	preview()
+
+
+func preset(mode: String):
+	var p = profile.snapshot()
+	var record = p.heroes[id]
+	var value = Upgrades.bounds(record, track)[0] + 1
+	if mode == "next":
+		value = Upgrades.next_gate(record, track)
+	if mode == "max":
+		value = Upgrades.affordable_target(p, id, track)
+	target.value = value
+	preview()
+
+
+func preview():
+	var p = profile.snapshot()
+	var owned = profile.owned_copy(id)
+	var q = Upgrades.quote(p, id, track, int(target.value))
+	var lines = PackedStringArray()
+	var before = Upgrades.Resolver.permanent(owned.definition, p.heroes[id])
+	var after = q.get("after", before)
+	lines.append("[color=#77e8ff]Stat                    Current   →   Projected[/color]")
+	for i in Config.STATS.size():
+		var key = Config.STATS[i]
+		lines.append(
+			(
+				"%-8s          %8.2f    →    %.2f"
+				% [Inspect.LABELS[i], before.rows[key].permanent, after.rows[key].permanent]
+			)
+		)
+	if controls.visible:
+		var gate = Upgrades.next_gate(p.heroes[id], track)
+		lines.append(
+			(
+				"[color=#ffd485]Level %d boon   +%.0f%% to eligible stats[/color]"
+				% [
+					gate,
+					(
+						100
+						* (
+							owned
+							. definition
+							. get("progression", {})
+							. get("milestones", Config.MILESTONES)
+							. get(gate, 0)
+						)
+					)
+				]
+			)
+		)
+		var costs = PackedStringArray(["Drachma %d  (own %d)" % [q.cost, p.currencies.Drachma]])
+		for item in q.items:
+			costs.append(
+				(
+					"%s ×%d  (own %d)"
+					% [Economy.item_name(item), q.items[item], p.inventory.stacks.get(item, 0)]
+				)
+			)
+		policy.text = "     ·     ".join(costs)
+		buy.text = "Upgrade to %d" % int(target.value)
+		buy.disabled = q.error != "" or profile.files.locked
+		notice.text = "Read-only profile." if profile.files.locked else q.error
+		notice.add_theme_color_override("font_color", RED)
+	report.text = "\n".join(lines)
+
+
+func purchase():
+	var ok = profile.upgrade(id, track, int(target.value))
+	if ok:
+		refresh_page()
+	notice.add_theme_color_override("font_color", GREEN if ok else RED)
+	notice.text = profile.message

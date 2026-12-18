@@ -16,7 +16,7 @@ func _ready():
 	collection(158, 725)
 	for key in inv.stacks:
 		entries["stack/" + key] = {
-			"title": key, "category": STACK, "kind": STACK, "quantity": inv.stacks[key]
+			"title": profile.Economy.item_name(key), "category": STACK, "kind": STACK, "quantity": inv.stacks[key]
 		}
 	for id in inv.unique:
 		var item = inv.unique[id]

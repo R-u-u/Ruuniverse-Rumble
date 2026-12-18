@@ -192,3 +192,32 @@ func remove_unique(id: String) -> bool:
 		message = "Unknown item."
 		return false
 	return _commit(p)
+
+
+const Upgrades = preload("res://player/upgrades.gd")
+const Economy = preload("res://data/economy.gd")
+
+
+func upgrade(id: String, track: String, target) -> bool:
+	var p = snapshot()
+	var q = Upgrades.quote(p, id, track, target)
+	if q.error:
+		message = q.error
+		return false
+	p.currencies.Drachma -= q.cost
+	for key in q.items:
+		p.inventory.stacks[key] -= q.items[key]
+		if p.inventory.stacks[key] == 0:
+			p.inventory.stacks.erase(key)
+	p.heroes[id] = q.projected
+	return _commit(p)
+
+
+func grant_test_resources() -> bool:
+	var p = snapshot()
+	p.currencies.Drachma = maxi(p.currencies.Drachma, Economy.TEST_FUNDS)
+	for id in Economy.materials():
+		p.inventory.stacks[id] = maxi(
+			p.inventory.stacks.get(id, 0), Economy.MAKERS.values().reduce(func(a, b): return a + b)
+		)
+	return _commit(p)
