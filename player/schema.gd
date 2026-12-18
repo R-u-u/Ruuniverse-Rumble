@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Roster = preload("res://data/roster.gd")
+const Gear = preload("res://data/equipment.gd")
 const VERSION = 2
 const LIMIT = 9007199254740991
 const PARTY_SIZE = 3
@@ -117,6 +118,14 @@ static func valid_inventory(inv) -> bool:
 			return false
 		item.level = int(item.level)
 		item.upgrade = int(item.upgrade)
+		if item.has("gear_version") or item.has("gear_rolls"):
+			if (
+				not Gear.valid_instance(key, item)
+				or not timestamp(item.get("acquired_at"))
+				or not named(item.get("source"))
+			):
+				return false
+			continue
 		for stat in item.attributes:
 			var value = item.attributes[stat]
 			if not named(stat) or not (value is int or value is float) or not is_finite(value):
@@ -148,6 +157,7 @@ static func validate(p: Dictionary) -> bool:
 		or p.party.size() != PARTY_SIZE
 	):
 		return false
+	var assigned := {}
 	var definitions := catalog()
 	for key in p.heroes:
 		var h = p.heroes[key]
@@ -174,9 +184,15 @@ static func validate(p: Dictionary) -> bool:
 			return false
 		if not named(h.get("source")) or not timestamp(h.get("acquired_at")):
 			return false
-		for ref in h.equipment.values():
+		for slot in h.equipment:
+			var ref = h.equipment[slot]
 			if not named(ref) or not p.inventory.unique.has(ref):
 				return false
+			var item = p.inventory.unique[ref]
+			if item.has("gear_version"):
+				if assigned.has(ref) or Gear.definitions[item.item].slot != slot:
+					return false
+				assigned[ref] = true
 	for key in p.party:
 		if (
 			not named(key)

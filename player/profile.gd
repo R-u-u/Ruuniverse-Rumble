@@ -276,3 +276,18 @@ func dev_clear_resources() -> bool:
 	for id in Economy.materials():
 		p.inventory.stacks.erase(id)
 	return _commit(p)
+
+
+# One developer fixture grant, committed atomically with existing profile protections.
+func grant_equipment_samples() -> bool:
+	var gear = Schema.Gear
+	var generator = preload("res://player/equipment_generator.gd").new(gear.SAMPLE_SEED)
+	var candidate = snapshot()
+	var items = candidate.inventory.unique
+	for key in gear.definitions.keys() + [gear.SAMPLE_REPEAT]:
+		var generated = generator.generate(key)
+		if generated.is_empty() or items.has(generated.id):
+			message = "Equipment generation failed. No items added."
+			return false
+		items[generated.id] = generated.record
+	return _commit(candidate)

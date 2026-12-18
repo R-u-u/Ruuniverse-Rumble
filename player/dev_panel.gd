@@ -93,7 +93,8 @@ func setup(owner_ui, store):
 	action("Save", 665, 580, 95, func(): apply(profile.save))
 	action("Reload", 772, 580, 109, reload_profile)
 	action("Reset profile", 892, 580, 196, ask_reset)
-	warning = caption("Test fixtures only. Edits save immediately.", 514, 633, 570)
+	action("Add test gear", 514, 628, 155, func(): apply(profile.grant_equipment_samples))
+	warning = caption("Test fixtures only. Edits save immediately.", 681, 633, 410)
 	status = caption("", 32, 688, 1056, GOLD)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.size.y = 60
