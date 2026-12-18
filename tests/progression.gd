@@ -107,6 +107,7 @@ func run():
 	b.units[0].energy = 50
 	b.cast(b.units[0])
 	check(b.units[0].shield() == 53 and b.units[0].energy == 5, "Combat uses both sources")
+	scenarios()
 	await page_test()
 	for name in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(name))
@@ -120,6 +121,30 @@ func page_test():
 	var hub = preload("res://ui/hub.tscn").instantiate()
 	hub.profile = p
 	root.add_child(hub)
+	hub.open_dev()
+	hub.developer.open_lab()
+	var lab = hub.developer.lab
+	lab.inputs.level.value = 88
+	lab.inputs.prestige.value = 4
+	lab.inputs.passive2.value = 18
+	lab.save_hero()
+	var saved = Profile.new(folder).owned_copy(lab.ids[0])
+	check(
+		saved.level == 88 and saved.prestige == 4 and saved.ability_levels.passive2 == 18,
+		"Lab save"
+	)
+	check(not p.dev_set_progression(lab.ids[0], 113, 0, saved.ability_levels), "Invalid override")
+	lab.reset(true)
+	check(p.owned_copy(lab.ids[0]).level == 1, "Reset one")
+	lab.reset(false)
+	check(p.balance("Drachma") == 0 and p.count_stack(E.NECTAR) == 0, "Clear resources")
+	lab.adjust(true)
+	check(p.balance("Drachma") == 100, "Grant")
+	lab.adjust(false)
+	check(p.balance("Drachma") == 0, "Remove")
+	lab.back()
+	hub.developer.close()
+	p.grant_test_resources()
 	hub.open_heroes()
 	var h = hub.destination
 	var id = p.snapshot().party[1]
@@ -143,3 +168,37 @@ func page_test():
 	check(h.selected_id == id and h.records[id].level == 25, "Context")
 	hub.queue_free()
 	await process_frame
+
+
+func scenarios():
+	# Identical test-only allocation for all tiers, so comparisons isolate the budgets.
+	var scores = {}
+	for tier in range(1, 7):
+		var hero = Schema.Roster.PARTIES[0][0].duplicate(true)
+		hero.rarity = tier
+		for stat in U.Config.STATS:
+			hero[stat] = 0.0
+		var budget = U.Config.RARITIES[tier]
+		for stat in ["hp", "attack", "speed"]:
+			hero[stat] = float(budget[1]) / 3 / E.Config.WEIGHTS[stat]
+			hero.growth[stat] = float(budget[2]) / 3 / E.Config.WEIGHTS[stat]
+		check(preload("res://data/stat_budget.gd").validate(hero).valid, "Synthetic budget")
+		scores[tier] = []
+		for vector in [[1, 0], [25, 0], [1, 6], [25, 6], [112, 6]]:
+			var o = preload("res://data/owned.gd").new(hero)
+			o.level = vector[0]
+			o.prestige = vector[1]
+			if o.level == 112:
+				for slot in Schema.SLOTS:
+					o.ability_levels[slot] = 32
+			var unit = preload("res://combat/fighter.gd").new(o, 0, 0)
+			var score = 0.0
+			for stat in E.Config.STATS:
+				score += unit.breakdown[stat].uncapped_permanent * E.Config.WEIGHTS[stat]
+			scores[tier].append(score)
+			check(is_finite(score) and unit.stats.speed > 0, "Valid scenario")
+		print(budget[0], " raw modeled budgets ", scores[tier])
+		if tier > 1:
+			check(scores[tier][4] > scores[tier - 1][4], "Full investment order")
+	check(scores[4][2] > scores[6][0] and scores[4][1] >= scores[6][0], "Epic investment")
+	check(scores[1][3] > scores[6][0], "Common investment")

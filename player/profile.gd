@@ -242,3 +242,37 @@ func acquire(definition: String) -> bool:
 		starter.source = "acquisition"
 		p.heroes[Schema.uid()] = starter
 	return _commit(p)
+
+
+func dev_set_progression(id: String, level: int, prestige: int, levels: Dictionary) -> bool:
+	var p = snapshot()
+	var valid = p.heroes.has(id) and p.heroes[id].unlocked
+	valid = valid and level >= Economy.Config.LEVEL_MIN and level <= Economy.Config.LEVEL_MAX
+	valid = (
+		valid
+		and prestige >= Economy.Config.PRESTIGE_MIN
+		and prestige <= Economy.Config.PRESTIGE_MAX
+	)
+	valid = valid and levels.size() == Schema.SLOTS.size()
+	for slot in Schema.SLOTS:
+		valid = (
+			valid
+			and levels.get(slot) is int
+			and levels[slot] >= Economy.Config.ABILITY_MIN
+			and levels[slot] <= Economy.Config.ABILITY_MAX
+		)
+	if not valid:
+		message = "Invalid hero or progression range."
+		return false
+	p.heroes[id].level = level
+	p.heroes[id].prestige = prestige
+	p.heroes[id].ability_levels = levels.duplicate()
+	return _commit(p)
+
+
+func dev_clear_resources() -> bool:
+	var p = snapshot()
+	p.currencies.Drachma = 0
+	for id in Economy.materials():
+		p.inventory.stacks.erase(id)
+	return _commit(p)
