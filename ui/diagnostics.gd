@@ -176,6 +176,35 @@ func render():
 		for skill in unit.skills.values():
 			lines.append(skill.title + "   " + Inspect.skill_summary(skill))
 	if host:
+		(
+			lines
+			. insert(
+				0,
+				"[color=#77e8ff]Live targeting   ·   base / permanent / flat / percent / effective[/color]"
+			)
+		)
+		var order = 1
+		for u in host.battle.units:
+			var r = u.breakdown.agr
+			lines.insert(
+				order,
+				(
+					"%s %s   %.1f / %.1f / %+.1f / %+.1f%% / %.1f"
+					% [
+						u.hero.title,
+						u.hero.name,
+						r.base,
+						r.permanent,
+						r.temporary_flat,
+						r.temporary_percent * 100,
+						r.final
+					]
+				)
+			)
+			order += 1
+		var decisions = host.battle.target_log.duplicate()
+		decisions.reverse()
+		lines.insert(order, "Recent actions, newest first\n" + "\n".join(decisions))
 		lines.append("\n[color=#77e8ff]Live battle   ·   permanent → effective[/color]")
 		for unit in host.battle.units:
 			lines.append(unit.hero.title + "   " + unit.hero.name)

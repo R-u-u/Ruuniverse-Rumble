@@ -19,6 +19,7 @@ var hp: int:
 	set(value):
 		hp = value
 		vitals_changed.emit()
+var totals := {"dealt": 0, "received": 0, "healed": 0, "overheal": 0, "shielded": 0}
 var energy := 0
 var initiative := 0.0
 var effects := []

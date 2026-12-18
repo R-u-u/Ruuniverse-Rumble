@@ -104,6 +104,8 @@ func choose_hero(id: String):
 	inspect_hero(id)
 	if page:
 		page.free()
+	for child in get_children():
+		child.process_mode = Node.PROCESS_MODE_DISABLED
 	page = preload("res://ui/hero_page.gd").new()
 	place(self, page, Rect2(0, 0, 1120, 760))
 	page.setup(profile, id)
@@ -113,6 +115,8 @@ func choose_hero(id: String):
 func close_page():
 	var old_scroll = scroll.scroll_vertical
 	var focus_id = selected_id
+	for child in get_children():
+		child.process_mode = Node.PROCESS_MODE_INHERIT
 	page.queue_free()
 	page = null
 	records = profile.snapshot().heroes

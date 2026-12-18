@@ -115,7 +115,11 @@ func run():
 			arena._process(9.2)
 			arena.use_skill(1)
 			check(
-				arena.battle.units[1].shield() == 10 and arena.battle.units[0].hp < 290,
+				(
+					arena.battle.units[1].shield() == 10
+					and arena.battle.units[0].hp == 290
+					and arena.battle.units[1].hp < 280
+				),
 				"Transient state"
 			)
 			arena.inspect(0)

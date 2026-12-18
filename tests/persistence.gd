@@ -118,7 +118,10 @@ func run():
 	var battle = Battle.new([p.combat_party(), Roster.PARTIES[1]])
 	battle.advance(9.2)
 	battle.cast(battle.units[1])
-	check(battle.units[1].shield() == 10 and battle.units[0].hp < 290, "Temporary state")
+	check(
+		battle.units[1].shield() == 10 and battle.units[0].hp == 290 and battle.units[1].hp < 280,
+		"Temporary state"
+	)
 	battle.advance(20)
 	check(
 		p.save() and Profile.new(directory).snapshot().heroes == baseline.heroes, "Combat isolation"

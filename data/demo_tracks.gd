@@ -40,9 +40,18 @@ static func author(hero: Dictionary):
 		var delta = {spec[1]: spec[2]}
 		var bonus = {spec[1]: spec[3]}
 		hero[slot].growth = {"effects": {spec[0]: delta}}
+		var effect = hero[slot].effects[spec[0]]
+		var label = "+%s %s" % [spec[3], effect.type]
+		match spec[1]:
+			"duration":
+				label = "+%s seconds" % spec[3]
+			"percent":
+				label = "+%.1f percentage points of %s" % [100 * spec[3], effect.stat]
+			"scale":
+				label = "+%s× %s coefficient" % [spec[3], effect.type]
+			"amount":
+				if effect.type == "hot":
+					label = "+%s HP per tick" % spec[3]
 		for stage in preload("res://data/balance.gd").ABILITY_MILESTONES:
-			hero[slot].milestones[stage] = {
-				"add": {"effects": {spec[0]: bonus}},
-				"label": "+%s %s on effect %d" % [spec[3], spec[1], spec[0] + 1]
-			}
+			hero[slot].milestones[stage] = {"add": {"effects": {spec[0]: bonus}}, "label": label}
 		index += 1

@@ -116,6 +116,7 @@ func cast(unit, slot := "catalyst") -> void:
 
 func activate(unit, skill, slot) -> void:
 	var selected := targets(unit, skill.target)
+	record_choice(unit, skill, skill.target, selected)
 	if selected.is_empty():
 		return
 	if slot in ["basic", "catalyst", "climax"]:
@@ -133,6 +134,8 @@ func activate(unit, skill, slot) -> void:
 		report(unit, unit, skill.title, "Passive triggered", "Passive · " + skill.title)
 	for effect in skill.effects:
 		var group := targets(unit, effect.target) if effect.has("target") else selected
+		if effect.has("target"):
+			record_choice(unit, skill, effect.target, group)
 		for target in group:
 			apply(unit, target, effect, skill.id, slot)
 
@@ -199,6 +202,7 @@ func apply(unit, target, spec: Dictionary, id: String, slot := "") -> void:
 				var shield = e.type == "shield"
 				if shield:
 					amount = target.effects.back().amount
+					unit.totals.shielded += amount
 				report(
 					unit,
 					target,
@@ -223,6 +227,9 @@ func heal(target, amount: int, source = null, origin := "Heal") -> void:
 	if target.hp <= 0:
 		return
 	var gain := clampi(amount, 0, target.stats.hp - target.hp)
+	var provider = source if source else target
+	provider.totals.healed += gain
+	provider.totals.overheal += maxi(0, amount - gain)
 	if gain > 0:
 		target.hp += gain
 		changed.emit(elapsed, target, gain)
@@ -253,6 +260,8 @@ func hurt(unit, target, damage: int, slot: String, origin := "Damage") -> void:
 		blocked.emit(elapsed, target, incoming - damage)
 	var before: float = float(target.hp) / target.stats.hp
 	damage = mini(target.hp, damage)
+	unit.totals.dealt += damage
+	target.totals.received += damage
 	target.hp -= damage
 	if slot in ["basic", "catalyst", "climax"]:
 		struck.emit(elapsed, unit, target, damage, slot != "basic")
@@ -316,3 +325,33 @@ func advance(delta: float) -> void:
 				resolve()
 				if winner != -1:
 					return
+
+
+# Record only executed choices. Availability probes never write diagnostics.
+var target_log := PackedStringArray()
+
+
+func record_choice(source, skill, spec, group):
+	var rule = source.hero.target if spec.is_empty() else spec
+	var names = PackedStringArray()
+	for u in group:
+		names.append("%s %s (AGR %.2f)" % [u.hero.title, u.hero.name, u.stats.agr])
+	target_log.append(
+		(
+			"%.2fs  %s %s   %s → %s"
+			% [elapsed, source.hero.title, skill.title, rule.get("rule", "aggro"), ", ".join(names)]
+		)
+	)
+	if target_log.size() > 60:
+		target_log.remove_at(0)
+
+
+func summary() -> Dictionary:
+	var allies = []
+	for unit in units:
+		if unit.side == 0:
+			var row = unit.totals.duplicate()
+			row.name = unit.hero.title + "   " + unit.hero.name
+			row.alive = unit.hp > 0
+			allies.append(row)
+	return {"winner": winner, "elapsed": elapsed, "allies": allies}

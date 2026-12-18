@@ -35,7 +35,13 @@ func setup(store, key):
 	identity = label(side, "", 18, 173, 17, Color.WHITE)
 	identity.size = Vector2(242, 155)
 	identity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var sections = {"level": "Overview & Level", "catalyst": "Abilities", "prestige": "Prestige"}
+	var sections = {
+		"level": "Overview & Level",
+		"catalyst": "Abilities",
+		"prestige": "Prestige",
+		"equipment": "Equipment",
+		"skins": "Skins"
+	}
 	for key_name in sections:
 		tabs[key_name] = button(
 			side,
@@ -107,6 +113,9 @@ func refresh_page():
 	for key in tabs:
 		tabs[key].disabled = key == section
 	title_label.text = tabs[section].text
+	if track in ["equipment", "skins"]:
+		show_reserved(owned)
+		return
 	var record = profile.snapshot().heroes[id]
 	var info = Upgrades.bounds(record, track)
 	var maximum = info[0] >= info[1]
@@ -148,6 +157,8 @@ func preset(mode: String):
 
 
 func preview():
+	if track in ["equipment", "skins"]:
+		return
 	var p = profile.snapshot()
 	var owned = profile.owned_copy(id)
 	var q = Upgrades.quote(p, id, track, int(target.value))
@@ -174,18 +185,19 @@ func preview():
 				]
 			)
 		)
-		for stage in Config.PRESTIGE_MILESTONES:
+		for stage in range(Config.PRESTIGE_MILESTONES.size() - 1, -1, -1):
+			var rank = Config.PRESTIGE_MILESTONES[stage]
 			for slot in profile.Schema.SLOTS:
-				var patch = owned.definition[slot].prestige_modifications.get(stage)
+				var patch = owned.definition[slot].prestige_modifications.get(rank)
 				if patch:
 					lines.insert(
 						1,
 						(
 							"P%d   %s   ·   %s"
 							% [
-								stage,
-								"Active" if owned.prestige >= stage else "Upcoming",
-								patch.label
+								rank,
+								"Active" if owned.prestige >= rank else "Upcoming",
+								patch.get("label", "Authored change")
 							]
 						)
 					)
@@ -224,15 +236,26 @@ func preview():
 		buy.disabled = q.error != "" or profile.files.locked
 		notice.text = "Read-only profile." if profile.files.locked else q.error
 		notice.add_theme_color_override("font_color", RED)
+	if owned.level != before.level or owned.prestige != before.prestige:
+		lines.insert(
+			0,
+			"Stats use Level %d and P%d. Saved values retained." % [before.level, before.prestige]
+		)
 	report.text = "\n".join(lines)
 
 
 func purchase():
 	var ok = profile.upgrade(id, track, int(target.value))
 	if ok:
+		notice.text = ""
 		refresh_page()
 	notice.add_theme_color_override("font_color", GREEN if ok else RED)
-	notice.text = profile.message
+	if not ok:
+		notice.text = profile.message
+	elif notice.text == "":
+		notice.text = "Saved."
+	else:
+		notice.text = "Saved. Next upgrade · " + notice.text
 
 
 func ability_lines(owned, q, record):
@@ -264,3 +287,39 @@ func ability_lines(owned, q, record):
 		)
 		lines.append(Inspect.skill_summary(skill))
 	return lines
+
+
+func show_reserved(owned):
+	controls.hide()
+	report.size.y = 560
+	upcoming.text = "Read only   ·   Transactions unavailable"
+	var lines = PackedStringArray()
+	if track == "skins":
+		lines.append(
+			(
+				"Selected skin   ·   "
+				+ (Inspect.literal(owned.skin) if owned.skin else "None selected")
+			)
+		)
+		lines.append("Skin selection and acquisition are unavailable.")
+	else:
+		lines.append("Equipment contributes no combat stats in this build.")
+		if owned.equipment.is_empty():
+			lines.append("No equipped slots recorded. Slot layout is pending.")
+		for slot in owned.equipment:
+			var ref = owned.equipment[slot]
+			var item = profile.unique_item(ref)
+			lines.append(
+				(
+					"\n[color=#77e8ff]%s   ·   %s[/color]"
+					% [
+						Inspect.literal(slot),
+						Inspect.literal(item.get("name", item.get("item", ref)))
+					]
+				)
+			)
+			lines.append("Instance   " + Inspect.literal(ref))
+			if item.has("description"):
+				lines.append(Inspect.literal(item.description))
+			lines.append("Stored attributes   " + Inspect.literal(item.get("attributes", {})))
+	report.text = "\n".join(lines)

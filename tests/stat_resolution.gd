@@ -99,7 +99,7 @@ func progression():
 	var rows = resolve(custom, 25, 2).rows
 	near(rows.attack.permanent, 41 * 1.12 * 1.12, "Opt out of milestones")
 	near(rows.mag.permanent, 17 * 1.25, "Custom milestone only")
-	near(rows.agr.permanent, 10 * 1.05 * 1.05, "Opt in with custom rate")
+	near(rows.agr.permanent, custom.agr * 1.05 * 1.05, "Opt in with custom rate")
 
 
 func constraints():
