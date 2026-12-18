@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Rules = preload("res://data/gear_rules.gd")
 const Balance = preload("res://data/balance.gd")
 const Roster = preload("res://data/roster.gd")
 const SLOTS = {
@@ -54,7 +55,7 @@ const FIXTURES = {
 const OVERRIDES = {
 	"test-edge": {"eligible": ["attack", "speed", "crit", "cdmg", "agr"]},
 	"test-hood": {"eligible": ["hp", "defense", "res", "ten", "eva"]},
-	"test-beacon": {"effects": ["test-shielded-res"]}
+	"test-focus": {"growth": {"primary": {"mag": 0.065}}}
 }
 const SAMPLE_REPEAT = "test-focus"
 const SAMPLE_SEED = 700
@@ -102,14 +103,23 @@ static func _catalog() -> Dictionary:
 			"count": tier.count,
 			"duplicates": options.get("duplicates", false),
 			"levels": LEVELS,
-			"growth": {},
-			"effects": options.get("effects", []),
+			"growth": Rules.GROWTH.duplicate(true),
+			"effects": Rules.LOADOUT.get(id, []),
 			"requirements": {},
 			"tags": ["test"],
 			"set_id": ""
 		}
+		for group in options.get("growth", {}):
+			result[id].growth[group].merge(options.growth[group], true)
 	Roster.freeze(result)
 	return result
+
+
+static func compatible(d, hero) -> bool:
+	for key in d.requirements:
+		if key not in ["id", "archetype", "rarity"] or hero.get(key) not in d.requirements[key]:
+			return false
+	return true
 
 
 static func valid_definition(d: Dictionary) -> bool:
@@ -166,7 +176,11 @@ static func valid_instance(id: String, item: Dictionary) -> bool:
 		or id.begins_with("+")
 	):
 		return false
-	if item.level != START_LEVEL or item.upgrade != START_UPGRADE:
+	if (
+		item.level < START_LEVEL
+		or item.level > d.levels.maximum
+		or item.upgrade != item.level - START_LEVEL
+	):
 		return false
 	if not item.get("gear_rolls") is Dictionary or not item.attributes.is_empty():
 		return false

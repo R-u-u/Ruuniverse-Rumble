@@ -190,7 +190,11 @@ static func validate(p: Dictionary) -> bool:
 				return false
 			var item = p.inventory.unique[ref]
 			if item.has("gear_version"):
-				if assigned.has(ref) or Gear.definitions[item.item].slot != slot:
+				if (
+					assigned.has(ref)
+					or Gear.definitions[item.item].slot != slot
+					or not Gear.compatible(Gear.definitions[item.item], definitions[h.definition])
+				):
 					return false
 				assigned[ref] = true
 	for key in p.party:

@@ -171,10 +171,31 @@ func render():
 		lines.append(
 			"%s   %.3f + %.3f + %.3f + %.3f" % [key, r.base, r.growth, r.milestone, r.prestige]
 		)
+	var bare = profile.Upgrades.Resolver.permanent(
+		o.definition, {"level": o.level, "prestige": o.prestige}
+	)
+	lines.append("\nEquipment · intrinsic / bare capped / geared raw / permanent")
+	for stat in Config.STATS:
+		var row = a.breakdown[stat]
+		lines.append(
+			(
+				"%s   %.4f / %.4f / %.4f / %.4f"
+				% [
+					stat,
+					row.intrinsic,
+					bare.rows[stat].permanent,
+					row.uncapped_permanent,
+					row.permanent
+				]
+			)
+		)
+		for line in row.sources:
+			lines.append("  " + line.source + " · " + Inspect.gear_line(line))
 	for unit in [a, b]:
 		lines.append("\n" + B.BLUE_TAG + unit.hero.name + "   ·   Resolved skills[/color]")
 		for skill in unit.skills.values():
-			lines.append(skill.title + "   " + Inspect.skill_summary(skill))
+			if skill.has("sources"):
+				lines.append(skill.title + "   " + Inspect.skill_summary(skill))
 	if host:
 		lines.insert(
 			0,
@@ -208,6 +229,19 @@ func render():
 		lines.append("\n" + B.BLUE_TAG + "Live battle   ·   permanent → effective[/color]")
 		for unit in host.battle.units:
 			lines.append(unit.hero.title + "   " + unit.hero.name)
+			for t in unit.gear_traits:
+				lines.append(
+					(
+						t.source
+						+ " "
+						+ t.title
+						+ " active "
+						+ str(unit.trait_active(t, host.battle.units))
+					)
+				)
+			for e in unit.effects:
+				if e.has("gear_id"):
+					lines.append(e.gear_id + " " + Inspect.effect_text(e))
 			for key in Config.STATS:
 				lines.append(
 					"%s   %.3f → %.3f" % [key, unit.breakdown[key].permanent, unit.stats[key]]

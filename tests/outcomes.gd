@@ -91,7 +91,15 @@ func run():
 		)
 		for section in ["equipment", "skins"]:
 			page.select(section)
-			check(not page.controls.visible and "unavailable" in page.upcoming.text, "Read only")
+			if section == "skins":
+				check(
+					not page.controls.visible and "unavailable" in page.upcoming.text, "Read only"
+				)
+			else:
+				check(
+					page.gear_view.visible and page.gear_view.slots.size() == 6,
+					"Equipment controls"
+				)
 		page.back()
 		await process_frame
 	collection.back()

@@ -102,6 +102,8 @@ func owned_copy(key: String, position := -1) -> Owned:
 	owned.prestige = record.prestige
 	owned.ability_levels = record.ability_levels.duplicate()
 	owned.equipment = record.equipment.duplicate()
+	for ref in owned.equipment.values():
+		owned.items[ref] = unique_item(ref)
 	owned.skin = record.skin
 	return owned
 
@@ -204,13 +206,17 @@ func upgrade(id: String, track: String, target) -> bool:
 	if q.error:
 		message = q.error
 		return false
+	_spend(p, q)
+	p.heroes[id] = q.projected
+	return _commit(p)
+
+
+func _spend(p, q):
 	p.currencies.Drachma -= q.cost
 	for key in q.items:
 		p.inventory.stacks[key] -= q.items[key]
 		if p.inventory.stacks[key] == 0:
 			p.inventory.stacks.erase(key)
-	p.heroes[id] = q.projected
-	return _commit(p)
 
 
 func grant_test_resources() -> bool:
@@ -291,3 +297,50 @@ func grant_equipment_samples() -> bool:
 			return false
 		items[generated.id] = generated.record
 	return _commit(candidate)
+
+
+const GearActions = preload("res://player/gear_actions.gd")
+
+
+func assign_gear(hero_id: String, slot: String, id: String, confirmed_owner := "") -> bool:
+	var p = snapshot()
+	var q = GearActions.assignment(p, hero_id, slot, id)
+	if q.error or q.owner != confirmed_owner:
+		message = q.error if q.error else "Confirm the current owner before transferring."
+		return false
+	if q.owner:
+		p.heroes[q.owner].equipment.erase(slot)
+	p.heroes[hero_id] = q.projected
+	return _commit(p)
+
+
+func upgrade_gear(id: String, target) -> bool:
+	var p = snapshot()
+	var q = GearActions.quote(p, id, target)
+	if q.error:
+		message = q.error
+		return false
+	_spend(p, q)
+	p.inventory.unique[id] = q.projected
+	return _commit(p)
+
+
+func dev_gear_level(id: String, target: int) -> bool:
+	var p = snapshot()
+	var item = p.inventory.unique.get(id, {})
+	if not item.has("gear_version"):
+		return false
+	GearActions.set_level(item, target)
+	return _commit(p)
+
+
+func grant_gear(pool: Array, roll_seed = null, source := "development") -> String:
+	var p = snapshot()
+	var generated = preload("res://player/equipment_generator.gd").new(roll_seed).from_pool(
+		pool, source
+	)
+	if not generated or p.inventory.unique.has(generated.id):
+		message = "No matching equipment."
+		return ""
+	p.inventory.unique[generated.id] = generated.record
+	return generated.id if _commit(p) else ""

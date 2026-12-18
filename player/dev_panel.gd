@@ -78,7 +78,8 @@ func setup(owner_ui, store):
 	unique = place(OptionButton.new(), 32, 628, 225, 38)
 	action("Remove", 268, 628, 102, remove_item)
 	action("Add unique", 378, 628, 115, func(): apply(profile.add_unique.bind("test-item")))
-	caption("PROFILE SNAPSHOT    /    Owned heroes and items", 514, 105, 568, BLUE)
+	caption("PROFILE SNAPSHOT    /    Owned heroes and items", 514, 105, 400, BLUE)
+	action("Equipment lab", 908, 99, 178, open_gear)
 	raw = place(TextEdit.new(), 514, 143, 574, 375)
 	raw.editable = false
 	raw.add_theme_color_override("font_readonly_color", Color("c6daed"))
@@ -208,6 +209,15 @@ func refresh(rebuild: bool):
 		unique.text = "No unique items"
 	raw.text = JSON.stringify(p, "  ", true, true)
 	status.text = ("READ-ONLY   " if profile.files.locked else "") + profile.message
+
+
+func open_gear():
+	if lab:
+		return
+	lab = preload("res://ui/gear_lab.gd").new()
+	place(lab, 0, 0, 1120, 760)
+	lab.setup(profile, host)
+	lab.return_requested.connect(close_lab)
 
 
 func open_lab():

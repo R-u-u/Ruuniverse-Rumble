@@ -106,6 +106,16 @@ static func body(battle, unit) -> String:
 		i += 1
 	if not battle:
 		return "\n".join(lines)
+	for t in unit.gear_traits:
+		lines.append(
+			(
+				t.origin
+				+ "  ·  "
+				+ ("Active" if unit.trait_active(t, battle.units) else "Inactive")
+				+ "  ·  "
+				+ trait_text(t)
+			)
+		)
 	lines.append("\n" + B.BLUE_TAG + "ACTIVE EFFECTS[/color]")
 	if unit.hp <= 0 or unit.effects.is_empty():
 		lines.append("None")
@@ -147,10 +157,7 @@ static func owned_body(owned, unit, profile) -> String:
 		lines.append(
 			(
 				"%s   ·   %s"
-				% [
-					literal(slot),
-					literal(profile.unique_item(owned.equipment[slot]).get("name", "Equipped"))
-				]
+				% [literal(slot), literal(gear_name(profile.unique_item(owned.equipment[slot])))]
 			)
 		)
 	lines.append("Skin   ·   " + (literal(owned.skin) if owned.skin else "None selected"))
@@ -189,3 +196,57 @@ static func skill_summary(skill: Dictionary) -> String:
 	if not skill.sources.is_empty():
 		text += "\n" + "  /  ".join(skill.sources)
 	return text
+
+
+const Gear = preload("res://data/equipment.gd")
+
+
+static func gear_name(item):
+	if not item.has("gear_version"):
+		return item.get("name", "Equipped")
+	return Gear.definitions[item.item].name + "  Lv. %d" % item.level
+
+
+static func trait_text(t):
+	if t.has("event"):
+		var e = t.effect
+		var triggers = {
+			"critical": "On critical hit",
+			"received": "After taking damage",
+			"dealt": "After dealing damage",
+			"start": "Battle start",
+			"enemy_defeat": "On enemy defeat",
+			"healed": "After receiving healing",
+			"applied": "When a status is applied to wearer"
+		}
+		var text = triggers.get(t.event, t.event.capitalize()) + " → " + effect_text(e)
+		if e.has("duration"):
+			text += " for %.1fs" % e.duration
+		if t.has("cooldown"):
+			text += " · %.1fs cooldown" % t.cooldown
+		return text + (" on enemy" if t.get("enemy", false) else "")
+	var when = (
+		"While shielded" if t.condition == "shield" else "Below %.0f%% HP" % (100 * t.threshold)
+	)
+	var value = "+%.2f" % t.amount if t.has("amount") else "+%.1f%%" % (100 * t.percent)
+	return when + " · " + value + " " + t.stat.replace("_", " ").to_upper()
+
+
+static func gear_line(line):
+	var stat = LABELS[Gear.Balance.STATS.find(line.stat)]
+	var value = String.num(line.value, 4) + " flat"
+	if line.mode == "relative":
+		value = String.num(line.value * 100, 3) + "% relative"
+	if line.mode == "points":
+		value = String.num(line.value * 100, 3) + " percentage points"
+	return stat + "   +" + value
+
+
+static func gear_lines(item):
+	var d = Gear.definitions[item.item]
+	var lines = PackedStringArray()
+	for line in Gear.Rules.attributes(d, item):
+		lines.append(line.group.capitalize() + " · " + gear_line(line))
+	for t in Gear.Rules.traits(d, item):
+		lines.append(t.title + " · " + trait_text(t))
+	return lines

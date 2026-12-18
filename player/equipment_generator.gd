@@ -29,13 +29,13 @@ func _pick(pool: Array) -> int:
 	return -1
 
 
-func from_pool(eligible_ids: Array) -> Dictionary:
+func from_pool(eligible_ids: Array, source := "development") -> Dictionary:
 	if eligible_ids.is_empty():
 		return {}
 	for id in eligible_ids:
 		if not Gear.definitions.has(id):
 			return {}
-	return generate(eligible_ids[rng.randi_range(0, eligible_ids.size() - 1)])
+	return generate(eligible_ids[rng.randi_range(0, eligible_ids.size() - 1)], source)
 
 
 # The seed only controls content. An inventory key must be fresh even for identical rolls.

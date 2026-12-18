@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Gear = preload("res://data/equipment.gd")
 const Config = preload("res://data/balance.gd")
 
 
@@ -82,7 +83,7 @@ static func constrain(key: String, x: float, policy: Dictionary):
 
 
 # Preview and combat both start from an immutable definition and detached ownership.
-static func permanent(hero: Dictionary, record) -> Dictionary:
+static func permanent(hero: Dictionary, record, items: Dictionary = {}) -> Dictionary:
 	var level := clampi(record.level, Config.LEVEL_MIN, Config.LEVEL_MAX)
 	var prestige := clampi(record.prestige, Config.PRESTIGE_MIN, Config.PRESTIGE_MAX)
 	var options: Dictionary = hero.get("progression", {})
@@ -112,9 +113,38 @@ static func permanent(hero: Dictionary, record) -> Dictionary:
 			"prestige": permanent_value - after_milestones,
 			"multiplier": milestone_factor * prestige_factor,
 			"equipment": 0.0,
+			"intrinsic": permanent_value,
+			"sources": [],
+			"gear_flat": 0.0,
+			"gear_percent": 0.0,
+			"gear_factor": 1.0,
 			"skin": 0.0,
 			"uncapped_permanent": permanent_value
 		}
+	if not record is Dictionary:
+		items = record.items
+	var slots = record.get("equipment", {}) if record is Dictionary else record.equipment
+	for slot in Gear.SLOTS:
+		var id = slots.get(slot, "")
+		var item = items.get(id, {})
+		if not item.has("gear_version"):
+			continue
+		var d = Gear.definitions[item.item]
+		for line in Gear.Rules.attributes(d, item):
+			var row = rows[line.stat]
+			line.source = id
+			row.sources.append(line)
+			if line.mode != "relative":
+				row.gear_flat += line.value
+			elif line.get("stacking") == "multiply":
+				row.gear_factor *= 1.0 + line.value
+			else:
+				row.gear_percent += line.value
+	for row in rows.values():
+		row.uncapped_permanent = (
+			(row.intrinsic + row.gear_flat) * (1.0 + row.gear_percent) * row.gear_factor
+		)
+		row.equipment = row.uncapped_permanent - row.intrinsic
 	# Strip only ordinary progression before deriving speed. No temporary inputs.
 	var hp: Dictionary = rows.hp
 	var normalized_hp: float = (

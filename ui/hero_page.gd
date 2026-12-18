@@ -4,6 +4,7 @@ const Config = preload("res://data/balance.gd")
 const Economy = preload("res://data/economy.gd")
 const Upgrades = preload("res://player/upgrades.gd")
 const Inspect = preload("res://ui/inspection.gd")
+var gear_view
 var prestige_mark: Control
 var level_meter: ProgressBar
 var rank_label: Label
@@ -111,7 +112,21 @@ func refresh_page():
 	for key in tabs:
 		tabs[key].set_pressed_no_signal(key == section)
 	title_label.text = tabs[section].text
-	if track in ["equipment", "skins"]:
+	if gear_view:
+		gear_view.hide()
+	if track == "equipment":
+		controls.hide()
+		if not gear_view:
+			gear_view = preload("res://ui/gear_view.gd").new()
+			place(self, gear_view, Rect2(308, 20, 790, 720))
+			gear_view.setup(profile, id)
+			gear_view.return_requested.connect(back)
+		else:
+			gear_view.refresh()
+		gear_view.show()
+		B.fade(gear_view, B.TAB)
+		return
+	if track == "skins":
 		show_reserved(owned)
 		return
 	var record = profile.snapshot().heroes[id]
@@ -161,7 +176,7 @@ func preview():
 	var owned = profile.owned_copy(id)
 	var q = Upgrades.quote(p, id, track, int(target.value))
 	var lines = PackedStringArray()
-	var before = Upgrades.Resolver.permanent(owned.definition, p.heroes[id])
+	var before = Upgrades.Resolver.permanent(owned.definition, p.heroes[id], p.inventory.unique)
 	var after = q.get("after", before)
 	if track not in profile.Schema.SLOTS:
 		var cells = "[table=7]"
@@ -334,27 +349,4 @@ func show_reserved(owned):
 			)
 		)
 		lines.append("Skin selection and acquisition are unavailable.")
-	else:
-		lines.append("Equipped items")
-		if owned.equipment.is_empty():
-			lines.append("No items equipped.")
-		for slot in owned.equipment:
-			var ref = owned.equipment[slot]
-			var item = profile.unique_item(ref)
-			lines.append(
-				(
-					"\n"
-					+ B.BLUE_TAG
-					+ (
-						"%s   ·   %s[/color]"
-						% [
-							Inspect.literal(slot),
-							Inspect.literal(item.get("name", item.get("item", "Unassigned")))
-						]
-					)
-				)
-			)
-			if item.has("description"):
-				lines.append(Inspect.literal(item.description))
-			lines.append("Stored attributes   " + Inspect.literal(item.get("attributes", {})))
 	report.text = "\n".join(lines)

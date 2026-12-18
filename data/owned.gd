@@ -5,6 +5,7 @@ var instance_id := ""
 var level := 1
 var prestige := 0
 var equipment := {}
+var items := {}
 var skin := ""
 var ability_levels := {}
 var modifiers := []
