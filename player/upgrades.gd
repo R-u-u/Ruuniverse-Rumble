@@ -9,6 +9,8 @@ const Resolver = preload("res://data/stat_resolver.gd")
 static func bounds(record: Dictionary, track: String) -> Array:
 	if track == "prestige":
 		return [record.prestige, Config.PRESTIGE_MAX, Config.PRESTIGE_MILESTONES]
+	if track in Schema.SLOTS:
+		return [record.ability_levels[track], Config.ABILITY_MAX, Config.ABILITY_MILESTONES]
 	if track == "level":
 		return [record.level, Config.LEVEL_MAX, Config.MILESTONES.keys()]
 	return []
@@ -24,6 +26,13 @@ static func next_gate(record: Dictionary, track: String) -> int:
 
 static func add_step(q: Dictionary, hero: Dictionary, track: String, target: int):
 	var tier = hero.rarity
+	if track in Schema.SLOTS:
+		q.cost += roundi(Economy.ABILITY_BASE * pow(1 + Economy.ABILITY_RATE, target - 2))
+		if target in Economy.ABILITY_GATES:
+			q.items[Economy.ABILITY_ITEM] = (
+				q.items.get(Economy.ABILITY_ITEM, 0) + Economy.ABILITY_GATES[target]
+			)
+		return
 	if track == "prestige":
 		q.items[Economy.copy_id(hero.id)] = Economy.COPIES[tier][target - 1]
 		q.items[Economy.NECTAR] = Economy.NECTAR_COSTS[tier][target - 1]
@@ -67,7 +76,10 @@ static func quote(p: Dictionary, id: String, track: String, target) -> Dictionar
 	for n in range(current + 1, target + 1):
 		add_step(q, hero, track, n)
 	var projected = record.duplicate(true)
-	projected[track] = target
+	if track in Schema.SLOTS:
+		projected.ability_levels[track] = target
+	else:
+		projected[track] = target
 	q.projected = projected
 	q.before = Resolver.permanent(hero, record)
 	q.after = Resolver.permanent(hero, projected)

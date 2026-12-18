@@ -87,6 +87,26 @@ func run():
 		),
 		"Persistent fusion"
 	)
+	check(not p.upgrade(key, "basic", 2), "No basic progression")
+	check(not p.upgrade(key, "passive1", 8), "Ability material gate")
+	p.add_stack(E.ABILITY_ITEM, 80)
+	for slot in Schema.SLOTS:
+		check(p.upgrade(key, slot, 8), "Ability gate")
+		check(p.upgrade(key, slot, 32) and not p.upgrade(key, slot, 33), "Ability limit")
+		check(Profile.new(folder).owned_copy(key).ability_levels[slot] == 32, "Persisted ability")
+		check(p.owned_copy(key).resolve(slot).sources.size() >= 5, "All milestones applied")
+	check(p.count_stack(E.ABILITY_ITEM) == 0, "Ability materials")
+	var owned = p.owned_copy(key)
+	var resolved = owned.resolve("catalyst")
+	check(
+		resolved.effects[1].amount == 53 and resolved.effects.size() == 3 and resolved.cost == 50,
+		"Combined changes"
+	)
+	check(owned.definition.catalyst.effects[1].amount == 10, "Shared skill unchanged")
+	var b = preload("res://combat/battle.gd").new([[owned], Schema.Roster.PARTIES[1]])
+	b.units[0].energy = 50
+	b.cast(b.units[0])
+	check(b.units[0].shield() == 53 and b.units[0].energy == 5, "Combat uses both sources")
 	await page_test()
 	for name in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(name))
@@ -108,6 +128,16 @@ func page_test():
 	check(h.page.target.value == 25, "Next gate")
 	h.page.buy.pressed.emit()
 	check(p.owned_copy(id).level == 25, "Page upgrade")
+	h.page.select("catalyst")
+	h.page.preset("next")
+	h.page.buy.pressed.emit()
+	check(
+		(
+			p.owned_copy(id).ability_levels.catalyst == 8
+			and p.owned_copy(id).ability_levels.passive1 == 1
+		),
+		"Independent UI"
+	)
 	h.page.back()
 	await process_frame
 	check(h.selected_id == id and h.records[id].level == 25, "Context")

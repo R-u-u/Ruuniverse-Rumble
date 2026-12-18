@@ -14,6 +14,7 @@ var target: SpinBox
 var buy: Button
 var notice: Label
 var tabs = {}
+var ability_menu: OptionButton
 var upcoming: Label
 var title_label: Label
 var policy: Label
@@ -34,7 +35,7 @@ func setup(store, key):
 	identity = label(side, "", 18, 173, 17, Color.WHITE)
 	identity.size = Vector2(242, 155)
 	identity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var sections = {"level": "Overview & Level", "prestige": "Prestige"}
+	var sections = {"level": "Overview & Level", "catalyst": "Abilities", "prestige": "Prestige"}
 	for key_name in sections:
 		tabs[key_name] = button(
 			side,
@@ -66,6 +67,11 @@ func setup(store, key):
 	notice = label(self, "", 324, 699, 16, GREEN)
 	notice.size = Vector2(750, 42)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ability_menu = picker(
+		Rect2(765, 20, 310, 46),
+		["Catalyst", "Passive I", "Passive II", "Climax"],
+		func(i): select(profile.Schema.SLOTS[i])
+	)
 	select(track)
 
 
@@ -93,9 +99,14 @@ func refresh_page():
 			id
 		]
 	)
+	var is_skill = track in profile.Schema.SLOTS
+	ability_menu.visible = is_skill
+	if is_skill:
+		ability_menu.select(profile.Schema.SLOTS.find(track))
+	var section = "catalyst" if is_skill else track
 	for key in tabs:
-		tabs[key].disabled = key == track
-	title_label.text = tabs[track].text
+		tabs[key].disabled = key == section
+	title_label.text = tabs[section].text
 	var record = profile.snapshot().heroes[id]
 	var info = Upgrades.bounds(record, track)
 	var maximum = info[0] >= info[1]
@@ -181,6 +192,8 @@ func preview():
 		for key in Config.STATS:
 			if before.rows[key].prestige != 0:
 				lines.append("%s  Prestige bonus  %+.2f" % [key, before.rows[key].prestige])
+	if track in profile.Schema.SLOTS:
+		lines = ability_lines(owned, q, p.heroes[id])
 	if controls.visible:
 		if track == "level":
 			var gate = Upgrades.next_gate(p.heroes[id], track)
@@ -220,3 +233,34 @@ func purchase():
 		refresh_page()
 	notice.add_theme_color_override("font_color", GREEN if ok else RED)
 	notice.text = profile.message
+
+
+func ability_lines(owned, q, record):
+	var lines = PackedStringArray()
+	var live = owned.resolve(track)
+	lines.append("[color=#77e8ff]%s   ·   Current Lv. %d[/color]" % [live.title, live.level])
+	lines.append(Inspect.skill_summary(live))
+	if q.has("projected"):
+		var projected = profile.owned_copy(id)
+		projected.ability_levels = q.projected.ability_levels
+		lines.append("\n[color=#ffd485]Projected Lv. %d[/color]" % q.target)
+		lines.append(Inspect.skill_summary(projected.resolve(track)))
+		var gate = Upgrades.next_gate(record, track)
+		var change = owned.definition[track].milestones.get(gate, {})
+		lines.append("Milestone %d   ·   %s" % [gate, change.get("label", "No additional change")])
+	lines.append(
+		"\n[color=#77e8ff]Basic[/color]   " + Inspect.resolved_text(owned.resolve("basic"))
+	)
+	for i in profile.Schema.SLOTS.size():
+		var slot = profile.Schema.SLOTS[i]
+		if slot == track:
+			continue
+		var skill = owned.resolve(slot)
+		lines.append(
+			(
+				"\n[color=#77e8ff]%s   ·   %s   Lv. %d / %d[/color]"
+				% [ability_menu.get_item_text(i), skill.title, skill.level, Config.ABILITY_MAX]
+			)
+		)
+		lines.append(Inspect.skill_summary(skill))
+	return lines

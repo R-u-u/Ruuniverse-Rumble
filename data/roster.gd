@@ -249,6 +249,7 @@ static func hero(
 		)
 	for slot in progression.get("prestige_skills", {}):
 		row[slot].prestige_modifications = progression.prestige_skills[slot].duplicate(true)
+	preload("res://data/demo_tracks.gd").author(row)
 	freeze(row)
 	return row
 

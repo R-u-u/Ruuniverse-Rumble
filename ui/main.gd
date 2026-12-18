@@ -251,7 +251,7 @@ func refresh() -> void:
 				btn.text = "%s · %s  %d" % [slot.capitalize(), skill.title, skill.cost]
 				btn.tooltip_text = (
 					"%s\nRequires %d energy. Cooldown %.1fs. Remaining %.1fs."
-					% [skill.description, skill.cost, skill.cooldown, cooldown]
+					% [Inspect.resolved_text(skill), skill.cost, skill.cooldown, cooldown]
 				)
 				if not skill.condition.is_empty():
 					btn.tooltip_text += "\n" + str(skill.condition)

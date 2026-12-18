@@ -14,6 +14,9 @@ static func maker(tier: int) -> String:
 
 static func materials() -> Dictionary:
 	var result = {NECTAR: {"name": "Nectar", "category": "Fusion", "stackable": true}}
+	result[ABILITY_ITEM] = {
+		"name": "Ability Notes (test)", "category": "Ability materials", "stackable": true
+	}
 	for hero in preload("res://player/schema.gd").catalog().values():
 		result[copy_id(hero.id)] = {
 			"name": hero.name + " copies",
@@ -63,3 +66,9 @@ const TEST_STACK = 1000
 
 static func copy_id(definition: String) -> String:
 	return "hero-copy/" + definition
+
+
+const ABILITY_ITEM = "dev-ability-notes"
+const ABILITY_BASE = 25
+const ABILITY_RATE = 0.10
+const ABILITY_GATES = {8: 2, 16: 4, 24: 6, 32: 8}
