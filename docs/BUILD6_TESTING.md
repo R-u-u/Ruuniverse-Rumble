@@ -21,3 +21,13 @@ Use DEV · Profile → Test resources to bring each test stack to at least 1,000
 - [ ] A missing stack blocks the entire transaction. There is no Level prerequisite.
 
 These Tank changes are provisional fixtures only. data/economy.gd uses the specified incremental copy table and provisional Nectar equal to stars × target stage. Profile.acquire unlocks or creates the first playable record and routes repeats to hero-copy/<definition>. No summoning interface exists. Historical ownership records stay intact. Missing stacks count as zero. data/skill_resolver.gd applies authored patches to detached skill copies. Tests passed 48 progression and 1,063 management checks.
+
+## 6.3 · Abilities
+
+Choose Abilities and use the selector at top right. Check the current and projected effects. The spin box holds the destination level. Use +1 for next-level changes and scroll for the other tracks. All temporary track values in data/demo_tracks.gd are provisional examples.
+
+- [ ] Upgrade only Catalyst to 8. Other tracks stay unchanged. Verify all four can reach 32 independently. Basic has no track.
+- [ ] Missing Ability Notes block milestones. Each track needs 20 total. Confirm the final saved values after a restart.
+- [ ] With Tank Catalyst 32 and Prestige 6, Guard break costs 50, shields for 53 and returns 5 energy. Check in combat.
+
+Development costs are round(25 × 1.10^(current level − 1)) per step. Ability Notes (test) gate 8, 16, 24 and 32 with 2, 4, 6 and 8 respectively. No approved economy is implied. The detached skill copy receives numeric growth first, then reached ability milestones in ascending order, then P3 and P6. A patch may replace the entire skill explicitly, add numeric deltas, set nested fields, set indexed effect fields and append effects in that order. Later explicit writes to the same field win. Unrelated nested fields survive. Whole arrays are explicit replacements. Resolution records sources. Existing explicit replacements and runtime patches follow progression. Future skin and synergy stages belong before temporary effects. Progression itself does not require a particular activation resource. Shared energy remains unchanged. Tests passed 71 progression and 1,063 management checks.
