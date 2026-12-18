@@ -57,6 +57,36 @@ func run():
 		"Cap reload"
 	)
 	check(not p.upgrade("missing", "level", 2) and not p.upgrade(key, "invalid", 2), "Unknown")
+	check(not p.upgrade(key, "prestige", 1), "Missing copies")
+	var count = p.snapshot().heroes.size()
+	for i in 2:
+		check(p.acquire("demo_a1"), "Duplicate")
+	check(
+		p.snapshot().heroes.size() == count and p.count_stack(E.copy_id("demo_a1")) == 2,
+		"Stack only"
+	)
+	check(
+		not p.upgrade(key, "prestige", 1) and p.count_stack(E.copy_id("demo_a1")) == 2,
+		"Nectar gate"
+	)
+	p.add_stack(E.NECTAR, 63)
+	p.add_stack(E.copy_id("demo_a1"), 40)
+	for i in range(1, 7):
+		check(p.upgrade(key, "prestige", i), "Fuse")
+		var skill = p.owned_copy(key).resolve("catalyst")
+		check(
+			skill.cost == (50 if i >= 3 else 60) and skill.effects.size() == (3 if i == 6 else 2),
+			"P3 and P6"
+		)
+	check(p.count_stack(E.NECTAR) == 0 and p.count_stack(E.copy_id("demo_a1")) == 0, "Exact cost")
+	check(
+		(
+			not p.upgrade(key, "prestige", 7)
+			and Profile.new(folder).owned_copy(key).prestige == 6
+			and p.owned_copy(key).level == 112
+		),
+		"Persistent fusion"
+	)
 	await page_test()
 	for name in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(name))

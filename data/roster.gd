@@ -56,7 +56,21 @@ static var PARTIES := [
 				],
 				TEAM
 			],
-			Config.DEMO_GROWTH
+			Config.DEMO_GROWTH,
+			{
+				"prestige_skills":
+				{
+					"catalyst":
+					{
+						3: {"label": "Guard break costs 50 energy", "set": {"cost": 50}},
+						6:
+						{
+							"label": "Guard break adds 5 energy",
+							"append": [FOCUS.merged({"target": SELF})]
+						}
+					}
+				}
+			}
 		),
 		hero(
 			"A2",
@@ -233,6 +247,8 @@ static func hero(
 				"condition": {"below": Config.DEMO_THRESHOLD} if p[1] == "threshold" else {}
 			}
 		)
+	for slot in progression.get("prestige_skills", {}):
+		row[slot].prestige_modifications = progression.prestige_skills[slot].duplicate(true)
 	freeze(row)
 	return row
 

@@ -7,6 +7,8 @@ const Resolver = preload("res://data/stat_resolver.gd")
 
 
 static func bounds(record: Dictionary, track: String) -> Array:
+	if track == "prestige":
+		return [record.prestige, Config.PRESTIGE_MAX, Config.PRESTIGE_MILESTONES]
 	if track == "level":
 		return [record.level, Config.LEVEL_MAX, Config.MILESTONES.keys()]
 	return []
@@ -22,6 +24,10 @@ static func next_gate(record: Dictionary, track: String) -> int:
 
 static func add_step(q: Dictionary, hero: Dictionary, track: String, target: int):
 	var tier = hero.rarity
+	if track == "prestige":
+		q.items[Economy.copy_id(hero.id)] = Economy.COPIES[tier][target - 1]
+		q.items[Economy.NECTAR] = Economy.NECTAR_COSTS[tier][target - 1]
+		return
 	q.cost += Economy.step(tier, target - 1)
 	if target in Economy.MAKERS:
 		var id = Economy.maker(tier)
@@ -51,6 +57,12 @@ static func quote(p: Dictionary, id: String, track: String, target) -> Dictionar
 		return {"error": "Maximum reached."}
 	if not target is int or target <= current or target > info[1]:
 		return {"error": "Invalid target."}
+	if track == "prestige":
+		if target != current + 1:
+			return {"error": "Fuse one stage at a time."}
+		for required in hero.get("progression", {}).get("requires", {}).get(target, {}):
+			if record.get(required, 0) < hero.progression.requires[target][required]:
+				return {"error": "Prerequisite missing · " + required}
 	var q = {"cost": 0, "items": {}, "target": target, "current": current}
 	for n in range(current + 1, target + 1):
 		add_step(q, hero, track, n)
@@ -70,6 +82,8 @@ static func affordable_target(p: Dictionary, id: String, track: String) -> int:
 	var info = bounds(record, track)
 	if info.is_empty():
 		return 0
+	if track == "prestige":
+		return info[0] + 1 if quote(p, id, track, info[0] + 1).error == "" else info[0]
 	var hero = Schema.catalog()[record.definition]
 	var q = {"cost": 0, "items": {}}
 	for n in range(info[0] + 1, info[1] + 1):

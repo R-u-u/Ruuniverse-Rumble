@@ -34,7 +34,7 @@ func setup(store, key):
 	identity = label(side, "", 18, 173, 17, Color.WHITE)
 	identity.size = Vector2(242, 155)
 	identity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var sections = {"level": "Overview & Level"}
+	var sections = {"level": "Overview & Level", "prestige": "Prestige"}
 	for key_name in sections:
 		tabs[key_name] = button(
 			side,
@@ -101,6 +101,9 @@ func refresh_page():
 	var maximum = info[0] >= info[1]
 	target.set_block_signals(true)
 	target.min_value = 0
+	for child in controls.get_children():
+		if child != buy and child != policy:
+			child.visible = track != "prestige"
 	target.max_value = info[1]
 	target.min_value = min(info[1], info[0] + 1)
 	target.value = target.min_value
@@ -116,6 +119,8 @@ func refresh_page():
 		upcoming.text += (
 			"Next milestone %d    ·    Choose a target below" % Upgrades.next_gate(record, track)
 		)
+	if track == "prestige" and not maximum:
+		upcoming.text = "P%d → P%d   ·   Maximum P%d" % [info[0], info[0] + 1, info[1]]
 	preview()
 
 
@@ -147,27 +152,51 @@ func preview():
 				% [Inspect.LABELS[i], before.rows[key].permanent, after.rows[key].permanent]
 			)
 		)
-	if controls.visible:
-		var gate = Upgrades.next_gate(p.heroes[id], track)
-		lines.append(
+	if track == "prestige":
+		lines.insert(
+			0,
 			(
-				"[color=#ffd485]Level %d boon   +%.0f%% to eligible stats[/color]"
+				"Copies %d    ·    Nectar %d"
 				% [
-					gate,
-					(
-						100
-						* (
-							owned
-							. definition
-							. get("progression", {})
-							. get("milestones", Config.MILESTONES)
-							. get(gate, 0)
-						)
-					)
+					profile.count_stack(Economy.copy_id(owned.definition.id)),
+					profile.count_stack(Economy.NECTAR)
 				]
 			)
 		)
-		var costs = PackedStringArray(["Drachma %d  (own %d)" % [q.cost, p.currencies.Drachma]])
+		for stage in Config.PRESTIGE_MILESTONES:
+			for slot in profile.Schema.SLOTS:
+				var patch = owned.definition[slot].prestige_modifications.get(stage)
+				if patch:
+					lines.insert(
+						1,
+						(
+							"P%d   %s   ·   %s"
+							% [
+								stage,
+								"Active" if owned.prestige >= stage else "Upcoming",
+								patch.label
+							]
+						)
+					)
+		for key in Config.STATS:
+			if before.rows[key].prestige != 0:
+				lines.append("%s  Prestige bonus  %+.2f" % [key, before.rows[key].prestige])
+	if controls.visible:
+		if track == "level":
+			var gate = Upgrades.next_gate(p.heroes[id], track)
+			var bonuses = owned.definition.progression.get("milestones", Config.MILESTONES)
+			lines.append(
+				"Level %d boon   +%.0f%% to eligible stats" % [gate, 100 * bonuses.get(gate, 0)]
+			)
+		var costs = PackedStringArray(
+			["Drachma %d  (own %d)" % [q.get("cost", 0), p.currencies.Drachma]]
+		)
+		if track == "prestige":
+			costs.clear()
+		if not q.has("items"):
+			buy.disabled = true
+			notice.text = q.error
+			return
 		for item in q.items:
 			costs.append(
 				(
@@ -177,6 +206,8 @@ func preview():
 			)
 		policy.text = "     ·     ".join(costs)
 		buy.text = "Upgrade to %d" % int(target.value)
+		if track == "prestige":
+			buy.text = "Fuse to P%d" % int(target.value)
 		buy.disabled = q.error != "" or profile.files.locked
 		notice.text = "Read-only profile." if profile.files.locked else q.error
 		notice.add_theme_color_override("font_color", RED)

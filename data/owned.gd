@@ -17,7 +17,4 @@ func _init(hero: Dictionary):
 
 
 func resolve(slot: String) -> Dictionary:
-	var result: Dictionary = replacements.get(slot, definition[slot]).duplicate(true)
-	result.level = ability_levels.get(slot, 1)
-	result.merge(patches.get(slot, {}), true)
-	return result
+	return preload("res://data/skill_resolver.gd").resolve(self, slot)

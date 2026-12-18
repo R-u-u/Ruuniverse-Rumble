@@ -217,7 +217,28 @@ func grant_test_resources() -> bool:
 	var p = snapshot()
 	p.currencies.Drachma = maxi(p.currencies.Drachma, Economy.TEST_FUNDS)
 	for id in Economy.materials():
-		p.inventory.stacks[id] = maxi(
-			p.inventory.stacks.get(id, 0), Economy.MAKERS.values().reduce(func(a, b): return a + b)
-		)
+		p.inventory.stacks[id] = maxi(p.inventory.stacks.get(id, 0), Economy.TEST_STACK)
+	return _commit(p)
+
+
+# Acquisition boundary for future callers. One unlocked instance per definition
+# from this operation. Historical records are never collapsed or discarded.
+func acquire(definition: String) -> bool:
+	if not Schema.catalog().has(definition):
+		message = "Unknown hero."
+		return false
+	var p = snapshot()
+	var locked = ""
+	for id in p.heroes:
+		var row = p.heroes[id]
+		if row.definition == definition:
+			if row.unlocked:
+				return add_stack(Economy.copy_id(definition), 1)
+			locked = id
+	if locked:
+		p.heroes[locked].unlocked = true
+	else:
+		var starter = Schema.starter().heroes["starter-" + definition]
+		starter.source = "acquisition"
+		p.heroes[Schema.uid()] = starter
 	return _commit(p)
