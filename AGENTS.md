@@ -40,3 +40,8 @@
 - Read docs/BUILD6_TESTING.md and docs/BUILD6_5_SPECIFICATION.md. The creative director authorized 6.1–6.5 together. Further implementation and merges require approval.
 - Keep resource checks and prices outside the UI. Quote and commit one complete candidate. Treat duplicate copies as definition-specific stacks. Keep ability dictionaries immutable and document patch precedence.
 - Target by effective AGR, with roster order breaking ties. Keep fixture values in definitions. Credit results at the applied HP and shield changes, including periodic effects. Run tests/progression.gd and tests/outcomes.gd along with the earlier suites.
+
+## Equipment
+
+- Read docs/BUILD7_SPECIFICATION.md and docs/BUILD7_0.md. Only 7.0 is authorized. Wait for explicit developer approval before implementing each later subdivision or merging.
+- Keep catalog definitions immutable, generate once at acquisition and persist the original rolls in inventory.unique. Never reroll during inspection or loading. Preserve legacy unique records. Run the headless import for the Build 6.6 fonts and include tests/visual.gd and tests/equipment.gd in the regression run.

@@ -1,4 +1,10 @@
-# Ruuniverse Rumble · Build 6.5
+# Ruuniverse Rumble · Build 7.0
+
+## Equipment definitions and generation
+
+[Build 7 specification](docs/BUILD7_SPECIFICATION.md) · [Build 7.0 architecture, provisional values and tests](docs/BUILD7_0.md)
+
+Only subdivision 7.0 is implemented. DEV · Profile → Add test gear adds eight samples in a single save. Inventory displays stored rolls using the Build 6.6 components. There is no equipment management transaction or combat contribution in this subdivision. The equipment placeholder in the stat resolver remains zero. Use the existing profile snapshot and stable instance IDs, and never generate gear when rendering a screen.
 
 ## Build 6.0 · Stat resolution
 
@@ -8,7 +14,7 @@
 
 [Testing, configuration and implementation notes](docs/BUILD6_TESTING.md) · [6.5 requirements](docs/BUILD6_5_SPECIFICATION.md)
 
-The creative director authorized 6.1 through 6.4 together with 6.5. These sections supersede the historical approval markers in earlier documents. Schema 2 remains unchanged. All five builds await manual review. Heroes opens one page per instance with Overview & Level, Abilities, Prestige, Equipment and Skins. The last two are read-only. Use DEV · Profile → Progression lab for testing. No rewards or enemy ability automation.
+The creative director authorized 6.1 through 6.4 together with 6.5. These sections supersede the historical approval markers in earlier documents. Schema 2 remains unchanged. Heroes opens one page per instance with Overview & Level, Abilities, Prestige, Equipment and Skins. The last two are read-only. Use DEV · Profile → Progression lab for testing. No rewards or enemy ability automation.
 
 Level, Prestige and ability purchases share player/upgrades.gd. Profile.upgrade recomputes the quote and writes one validated candidate. Previews and combat use the 6.0 stat resolver and data/skill_resolver.gd. data/economy.gd contains costs and resource definitions. data/demo_tracks.gd contains provisional skill examples. The new reports read transient per-fighter counters and the last 60 actual targeting decisions. They never persist combat state.
 
@@ -157,6 +163,7 @@ combat/battle.gd owns a fresh set of fighters per battle. It advances to each at
 From the extracted project directory with Godot on your command path, run
 
 ```sh
+godot --headless --import
 godot --headless --script tests/run.gd
 godot --headless -s tests/presentation.gd
 godot --headless -s tests/systems.gd
@@ -168,6 +175,8 @@ godot --headless -s tests/management.gd
 godot --headless -s tests/stat_resolution.gd
 godot --headless -s tests/progression.gd
 godot --headless -s tests/outcomes.gd
+godot --headless -s tests/visual.gd
+godot --headless -s tests/equipment.gd
 godot --headless --quit-after 10
 ```
 
