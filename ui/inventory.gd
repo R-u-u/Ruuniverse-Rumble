@@ -1,5 +1,7 @@
 extends "res://ui/management.gd"
 
+const Gear = preload("res://data/equipment.gd")
+const Inspect = preload("res://ui/inspection.gd")
 const STACK = "Stackable items"
 const UNIQUE = "Unique equipment"
 var entries := {}
@@ -30,20 +32,23 @@ func _ready():
 		}
 	for id in inv.unique:
 		var item = inv.unique[id]
+		var definition = Gear.definitions[item.item] if item.has("gear_version") else {}
 		var group := str(item.get("category", "")).strip_edges()
+		if definition:
+			group = Gear.SLOTS[definition.slot]
 		if group.is_empty():
 			group = UNIQUE
 		if not group in categories:
 			categories.append(group)
-		var title := str(item.get("name", "")).strip_edges()
+		var title := str(definition.get("name", item.get("name", ""))).strip_edges()
 		entries["unique/" + id] = {
 			"title": title if title else item.item,
 			"category": group,
 			"kind": UNIQUE,
 			"id": id,
 			"data": item,
-			"tier": item.get("rarity", 0),
-			"asset": item.item
+			"tier": definition.get("rarity", item.get("rarity", 0)),
+			"asset": definition.get("art", item.item)
 		}
 	category = picker(Rect2(32, 82, 362, 44), ["All categories"] + categories, filter_rows)
 	total = label(self, "", 430, 90, 16, MUTED)
@@ -121,6 +126,11 @@ func inspect_item(key: String):
 		if record.category != record.kind:
 			lines.append("Category    " + record.category)
 		lines.append("Level    %d     ·     Upgrade    %d" % [item.level, item.upgrade])
+		if item.has("gear_version"):
+			lines.append_array(gear_lines(item))
+			details.bbcode_enabled = false
+			show_details(record.title, "\n".join(lines))
+			return
 		if item.get("description", "") is String and not item.get("description", "").is_empty():
 			lines.append("\n" + item.description)
 		lines.append("\nAttributes")
@@ -130,3 +140,23 @@ func inspect_item(key: String):
 			lines.append("%s    %s" % [stat, item.attributes[stat]])
 	details.bbcode_enabled = false
 	show_details(record.title, "\n".join(lines))
+
+
+func gear_lines(item: Dictionary) -> PackedStringArray:
+	var definition = Gear.definitions[item.item]
+	var lines = PackedStringArray([definition.description])
+	for group in ["primary", "secondary"]:
+		lines.append("\n" + group.capitalize())
+		if item.gear_rolls[group].is_empty():
+			lines.append("None")
+		for roll in item.gear_rolls[group]:
+			var stat = Inspect.LABELS[Gear.Balance.STATS.find(roll.stat)]
+			var amount = String.num(roll.value, 4) + " flat"
+			if roll.mode == "relative":
+				amount = String.num(roll.value * 100, 2) + "% relative"
+			if roll.mode == "points":
+				amount = String.num(roll.value * 100, 2) + " percentage points"
+			lines.append(stat + "   +" + amount)
+	if not definition.effects.is_empty():
+		lines.append("\nSpecial effect reserved · inactive")
+	return lines
