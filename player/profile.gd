@@ -192,3 +192,87 @@ func remove_unique(id: String) -> bool:
 		message = "Unknown item."
 		return false
 	return _commit(p)
+
+
+const Upgrades = preload("res://player/upgrades.gd")
+const Economy = preload("res://data/economy.gd")
+
+
+func upgrade(id: String, track: String, target) -> bool:
+	var p = snapshot()
+	var q = Upgrades.quote(p, id, track, target)
+	if q.error:
+		message = q.error
+		return false
+	p.currencies.Drachma -= q.cost
+	for key in q.items:
+		p.inventory.stacks[key] -= q.items[key]
+		if p.inventory.stacks[key] == 0:
+			p.inventory.stacks.erase(key)
+	p.heroes[id] = q.projected
+	return _commit(p)
+
+
+func grant_test_resources() -> bool:
+	var p = snapshot()
+	p.currencies.Drachma = maxi(p.currencies.Drachma, Economy.TEST_FUNDS)
+	for id in Economy.materials():
+		p.inventory.stacks[id] = maxi(p.inventory.stacks.get(id, 0), Economy.TEST_STACK)
+	return _commit(p)
+
+
+# Acquisition boundary for future callers. One unlocked instance per definition
+# from this operation. Historical records are never collapsed or discarded.
+func acquire(definition: String) -> bool:
+	if not Schema.catalog().has(definition):
+		message = "Unknown hero."
+		return false
+	var p = snapshot()
+	var locked = ""
+	for id in p.heroes:
+		var row = p.heroes[id]
+		if row.definition == definition:
+			if row.unlocked:
+				return add_stack(Economy.copy_id(definition), 1)
+			locked = id
+	if locked:
+		p.heroes[locked].unlocked = true
+	else:
+		var starter = Schema.starter().heroes["starter-" + definition]
+		starter.source = "acquisition"
+		p.heroes[Schema.uid()] = starter
+	return _commit(p)
+
+
+func dev_set_progression(id: String, level: int, prestige: int, levels: Dictionary) -> bool:
+	var p = snapshot()
+	var valid = p.heroes.has(id) and p.heroes[id].unlocked
+	valid = valid and level >= Economy.Config.LEVEL_MIN and level <= Economy.Config.LEVEL_MAX
+	valid = (
+		valid
+		and prestige >= Economy.Config.PRESTIGE_MIN
+		and prestige <= Economy.Config.PRESTIGE_MAX
+	)
+	valid = valid and levels.size() == Schema.SLOTS.size()
+	for slot in Schema.SLOTS:
+		valid = (
+			valid
+			and levels.get(slot) is int
+			and levels[slot] >= Economy.Config.ABILITY_MIN
+			and levels[slot] <= Economy.Config.ABILITY_MAX
+		)
+	if not valid:
+		message = "Invalid hero or progression range."
+		return false
+	p.heroes[id].level = level
+	p.heroes[id].prestige = prestige
+	p.heroes[id].ability_levels = levels.duplicate()
+	return _commit(p)
+
+
+func dev_clear_resources() -> bool:
+	var p = snapshot()
+	p.currencies.Drachma = 0
+	for id in Economy.materials():
+		p.inventory.stacks.erase(id)
+	return _commit(p)

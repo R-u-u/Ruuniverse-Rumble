@@ -3,6 +3,7 @@ extends Control
 signal dismissed(rebuild: bool)
 var profile
 var host
+var lab
 var changed := false
 var identity: Label
 var display: LineEdit
@@ -49,6 +50,8 @@ func setup(owner_ui, store):
 	bg.color = Color("0d182a")
 	place(bg, 0, 0, 1120, 760)
 	caption("DEVELOPMENT ONLY    /    LOCAL PLAYER STATE", 32, 20, 780, GOLD)
+	action("Progression lab", 507, 14, 188, open_lab)
+	action("Test resources", 710, 14, 178, func(): apply(profile.grant_test_resources))
 	action("Back to battle" if host else "Back to hub", 906, 14, 180, close)
 	identity = caption("", 32, 62, 1054)
 	display = place(LineEdit.new(), 32, 101, 280, 38)
@@ -111,6 +114,9 @@ func open():
 
 
 func close():
+	if lab:
+		close_lab()
+		return
 	if confirm.visible:
 		return
 	hide()
@@ -199,3 +205,19 @@ func refresh(rebuild: bool):
 		unique.text = "No unique items"
 	raw.text = JSON.stringify(p, "  ", true, true)
 	status.text = ("READ-ONLY   " if profile.files.locked else "") + profile.message
+
+
+func open_lab():
+	if lab:
+		return
+	lab = preload("res://ui/diagnostics.gd").new()
+	place(lab, 0, 0, 1120, 760)
+	lab.setup(profile, host)
+	lab.return_requested.connect(close_lab)
+
+
+func close_lab():
+	changed = changed or lab.dirty
+	lab.queue_free()
+	lab = null
+	refresh(true)

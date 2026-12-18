@@ -14,9 +14,13 @@ func _ready():
 	var inv: Dictionary = profile.snapshot().inventory
 	var categories := [STACK, UNIQUE]
 	collection(158, 725)
+	var catalog = profile.Economy.materials()
 	for key in inv.stacks:
 		entries["stack/" + key] = {
-			"title": key, "category": STACK, "kind": STACK, "quantity": inv.stacks[key]
+			"title": catalog.get(key, {}).get("name", key),
+			"category": STACK,
+			"kind": STACK,
+			"quantity": inv.stacks[key]
 		}
 	for id in inv.unique:
 		var item = inv.unique[id]

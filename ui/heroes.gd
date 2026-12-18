@@ -95,3 +95,55 @@ func filter_rows(_index := 0):
 		show_empty("No heroes match these filters.")
 	else:
 		inspect_hero(matches.front())
+
+
+var page
+
+
+func choose_hero(id: String):
+	inspect_hero(id)
+	if page:
+		page.free()
+	for child in get_children():
+		child.process_mode = Node.PROCESS_MODE_DISABLED
+	page = preload("res://ui/hero_page.gd").new()
+	place(self, page, Rect2(0, 0, 1120, 760))
+	page.setup(profile, id)
+	page.return_requested.connect(close_page)
+
+
+func close_page():
+	var old_scroll = scroll.scroll_vertical
+	var focus_id = selected_id
+	for child in get_children():
+		child.process_mode = Node.PROCESS_MODE_INHERIT
+	page.queue_free()
+	page = null
+	records = profile.snapshot().heroes
+	var record = records[focus_id]
+	progress_labels[focus_id].text = (
+		"%s    Level %d    ·    Prestige %d"
+		% [Inspect.rarity(catalog[record.definition]), record.level, record.prestige]
+	)
+	var levels = []
+	var old_level = level.get_item_metadata(level.selected)
+	for row in records.values():
+		if row.level not in levels:
+			levels.append(row.level)
+	levels.sort()
+	level.clear()
+	level.add_item("All levels")
+	for n in levels:
+		level.add_item("Level %d" % n)
+		level.set_item_metadata(level.item_count - 1, n)
+		if old_level == n:
+			level.select(level.item_count - 1)
+	filter_rows()
+	if focus_id in matches:
+		inspect_hero(focus_id)
+	scroll.set_deferred("scroll_vertical", old_scroll)
+
+
+func _unhandled_key_input(event: InputEvent):
+	if not page:
+		super(event)

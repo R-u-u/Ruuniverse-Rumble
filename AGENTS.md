@@ -25,7 +25,7 @@
 
 - Keep navigation independent of combat rules. Create a fresh arena per entry and release its temporary state on every exit.
 - Keep party drafts separate from saved instance IDs until a validated save succeeds. Run tests/loop.gd alongside the Build 4 suites for navigation and profile integration changes.
-- Add approved destinations through the hub route list. Keep developer operations separate. Reuse ui/management.gd for collection screens and ui/hero_browser.gd for owned hero previews. Keep progression fields and inventory read-only until separately approved.
+- Add approved destinations through the hub route list. Keep developer operations separate. Reuse ui/management.gd for collection screens and ui/hero_browser.gd for owned hero previews. Keep inventory browsing and Party inspection read-only. Use the dedicated hero page and validated Profile operations for approved investments.
 - Preserve saved IDs and optional metadata. Test empty, filtered and long collections using isolated fixtures. Run tests/management.gd and tests/vitals.gd with the other regression suites.
 
 ## Build 6 boundaries
@@ -33,3 +33,10 @@
 - Read docs/BUILD6_SPECIFICATION.md and docs/BUILD6_0.md. Treat docs/PROGRESSION_READINESS.md as the historical Build 5 baseline. Test each subdivision and wait for explicit approval before moving on or merging.
 - Use data/stat_resolver.gd for all permanent previews and effective stat calculations. Start from uncapped permanent values for temporary changes. Keep shared tuning in data/balance.gd and individual overrides in immutable hero data. Never rebalance automatically from authoring budgets.
 - Run tests/stat_resolution.gd alongside all earlier suites. Preserve legacy records and use disposable profiles for tests.
+
+
+## Progression and results
+
+- Read docs/BUILD6_TESTING.md and docs/BUILD6_5_SPECIFICATION.md. The creative director authorized 6.1–6.5 together. Further implementation and merges require approval.
+- Keep resource checks and prices outside the UI. Quote and commit one complete candidate. Treat duplicate copies as definition-specific stacks. Keep ability dictionaries immutable and document patch precedence.
+- Target by effective AGR, with roster order breaking ties. Keep fixture values in definitions. Credit results at the applied HP and shield changes, including periodic effects. Run tests/progression.gd and tests/outcomes.gd along with the earlier suites.

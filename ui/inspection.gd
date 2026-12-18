@@ -21,11 +21,13 @@ static func classification(hero: Dictionary) -> String:
 static func effect_text(e: Dictionary) -> String:
 	var amount = e.get("amount", 0)
 	match e.type:
+		"heal":
+			return "%.3f× MAG healing" % e.scale if e.has("scale") else "%d healing" % amount
 		"shield":
 			return "%d shield" % amount
 		"stat":
 			return (
-				"%+.0f%% %s" % [e.get("percent", 0) * 100, e.stat]
+				"%+.1f%% %s" % [e.get("percent", 0) * 100, e.stat]
 				if e.has("percent")
 				else "%+.2f %s" % [amount, e.stat]
 			)
@@ -85,7 +87,7 @@ static func body(battle, unit) -> String:
 	var i := 0
 	for slot in ["basic", "catalyst", "passive1", "passive2", "climax"]:
 		var skill = unit.skills[slot]
-		var text = skill.description + "  ·  %d energy" % skill.cost
+		var text = resolved_text(skill) + "  ·  %d energy" % skill.cost
 		if slot == "basic":
 			text = effect_text(skill.effects[0]) + " at full initiative"
 		elif slot.begins_with("passive"):
@@ -147,3 +149,37 @@ static func owned_body(owned, unit) -> String:
 	lines.append("Skin   ·   " + (literal(owned.skin) if owned.skin else "None selected"))
 	lines.append("\n[color=#aec0d8]Owned ID   ·   " + literal(owned.instance_id) + "[/color]")
 	return "\n".join(lines)
+
+
+static func resolved_text(skill: Dictionary) -> String:
+	if skill.event != "":
+		return describe(skill)
+	var parts = PackedStringArray()
+	for effect in skill.effects:
+		var text = effect_text(effect)
+		if effect.has("duration"):
+			text += " for %.2fs" % effect.duration
+		var spec = effect.get("target", skill.target)
+		var rule = spec.get("rule", "aggro")
+		var side = spec.get("side", "enemy")
+		var destination = (
+			{
+				"self": "self",
+				"ratio": "lowest HP% " + side,
+				"hp": "lowest HP " + side,
+				"all": "all " + side,
+				"aggro": "highest AGR " + side
+			}
+			. get(rule, rule)
+		)
+		parts.append(text + " → " + destination)
+	return ", ".join(parts)
+
+
+static func skill_summary(skill: Dictionary) -> String:
+	var text = resolved_text(skill)
+	if skill.cost or skill.cooldown:
+		text += "   ·   %d energy   ·   %.1fs cooldown" % [skill.cost, skill.cooldown]
+	if not skill.sources.is_empty():
+		text += "\n" + "  /  ".join(skill.sources)
+	return text

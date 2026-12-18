@@ -9,6 +9,7 @@ var catalog: Dictionary
 var selected_id := ""
 var roster_buttons := {}
 var tags := {}
+var progress_labels := {}
 var formation: Array
 
 
@@ -21,7 +22,7 @@ func load_collection(top: int, bottom: int):
 	for id in records:
 		var record = records[id]
 		var hero = catalog[record.definition]
-		var btn := row_card(94, inspect_hero.bind(id))
+		var btn := row_card(94, choose_hero.bind(id))
 		btn.tooltip_text = hero.name + " · " + id
 		roster_buttons[id] = btn
 		var portrait = Dummy.new()
@@ -32,7 +33,7 @@ func load_collection(top: int, bottom: int):
 		row_text(btn, hero.name, Rect2(82, 8, 166, 24), 18, Color.WHITE)
 		tags[id] = row_text(btn, "", Rect2(249, 9, 100, 22), 14, GREEN)
 		tags[id].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row_text(
+		progress_labels[id] = row_text(
 			btn,
 			(
 				"%s    Level %d    ·    Prestige %d"
@@ -65,3 +66,7 @@ func inspect_hero(id: String):
 	)
 	show_details(title, Inspect.owned_body(owned, unit))
 	highlight(roster_buttons, id)
+
+
+func choose_hero(id: String):
+	inspect_hero(id)

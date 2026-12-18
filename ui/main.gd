@@ -116,6 +116,9 @@ func on_return(rebuild: bool):
 
 
 func restart() -> void:
+	if results:
+		retry_battle()
+		return
 	close_inspector()
 	update_notices(10)
 	if field:
@@ -173,12 +176,14 @@ func use_skill(index: int, slot := "catalyst") -> void:
 
 
 func _process(delta: float) -> void:
-	if battle.paused:
+	if results or battle.paused:
 		return
 	update_notices(delta)
 	if battle.winner != -1:
 		if field.clock < battle.elapsed + 1.2:
 			field.render_at(field.clock + delta * battle.rate)
+		if field.clock >= battle.elapsed + 1.2:
+			show_results()
 		return
 	battle.advance(delta)
 	field.render_at(battle.elapsed)
@@ -219,6 +224,7 @@ func refresh() -> void:
 		var card: Dictionary = cards[i]
 		var unit := battle.units[i]
 		var hero = unit.hero
+		selectors[i].button.disabled = battle.winner != -1
 		selectors[i].passive.visible = selected < 0
 		selectors[i].notice.visible = selected < 0
 		if card.action:
@@ -251,7 +257,7 @@ func refresh() -> void:
 				btn.text = "%s · %s  %d" % [slot.capitalize(), skill.title, skill.cost]
 				btn.tooltip_text = (
 					"%s\nRequires %d energy. Cooldown %.1fs. Remaining %.1fs."
-					% [skill.description, skill.cost, skill.cooldown, cooldown]
+					% [Inspect.resolved_text(skill), skill.cost, skill.cooldown, cooldown]
 				)
 				if not skill.condition.is_empty():
 					btn.tooltip_text += "\n" + str(skill.condition)
@@ -357,3 +363,40 @@ func update_notices(delta: float) -> void:
 			item.passive.text = ""
 		if item.n_time <= 0:
 			item.notice.text = ""
+
+
+var results
+
+
+func show_results():
+	if results:
+		return
+	for card in cards:
+		if card.action:
+			card.action.disabled = true
+			card.climax.disabled = true
+	for child in get_children():
+		if child is Control and child != developer:
+			child.hide()
+	field.hide()
+	results = preload("res://ui/results.gd").new()
+	place(self, results, Rect2(0, 0, 1120, 760))
+	results.retry.connect(retry_battle)
+	results.leave.connect(return_requested.emit)
+	results.present(battle.summary(), leave_button != null)
+
+
+func retry_battle():
+	if results:
+		results.hide()
+		results.queue_free()
+		results = null
+		for child in get_children():
+			if (
+				child is Control
+				and child != developer
+				and child != inspector
+				and not child.is_queued_for_deletion()
+			):
+				child.show()
+	restart()

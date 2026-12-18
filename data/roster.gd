@@ -29,6 +29,7 @@ static var PARTIES := [
 	[
 		hero(
 			"A1",
+			30,
 			"Tank",
 			"Tank",
 			"Shield",
@@ -56,10 +57,25 @@ static var PARTIES := [
 				],
 				TEAM
 			],
-			Config.DEMO_GROWTH
+			Config.DEMO_GROWTH,
+			{
+				"prestige_skills":
+				{
+					"catalyst":
+					{
+						3: {"label": "Guard break costs 50 energy", "set": {"cost": 50}},
+						6:
+						{
+							"label": "Guard break adds 5 energy",
+							"append": [FOCUS.merged({"target": SELF})]
+						}
+					}
+				}
+			}
 		),
 		hero(
 			"A2",
+			15,
 			"Striker",
 			"Assault",
 			"Physical",
@@ -78,6 +94,7 @@ static var PARTIES := [
 		),
 		hero(
 			"A3",
+			10,
 			"Mage",
 			"Utility",
 			"Affliction",
@@ -98,6 +115,7 @@ static var PARTIES := [
 	[
 		hero(
 			"B1",
+			10,
 			"Healer",
 			"Support",
 			"Healing",
@@ -116,6 +134,7 @@ static var PARTIES := [
 		),
 		hero(
 			"B2",
+			10,
 			"Support",
 			"Support",
 			"Enhancement",
@@ -134,6 +153,7 @@ static var PARTIES := [
 		),
 		hero(
 			"B3",
+			5,
 			"Assassin",
 			"Assault",
 			"Burst",
@@ -156,6 +176,7 @@ static var PARTIES := [
 
 static func hero(
 	code,
+	agr,
 	role,
 	archetype,
 	subtype,
@@ -197,7 +218,7 @@ static func hero(
 		"acc": 1.0,
 		"eva": 0.0,
 		"ten": 0.0,
-		"agr": 10,
+		"agr": agr,
 		"visual": visual,
 		"target": {"rule": "aggro"}
 	}
@@ -233,6 +254,9 @@ static func hero(
 				"condition": {"below": Config.DEMO_THRESHOLD} if p[1] == "threshold" else {}
 			}
 		)
+	for slot in progression.get("prestige_skills", {}):
+		row[slot].prestige_modifications = progression.prestige_skills[slot].duplicate(true)
+	preload("res://data/demo_tracks.gd").author(row)
 	freeze(row)
 	return row
 
