@@ -31,3 +31,28 @@ Choose Abilities and use the selector at top right. Check the current and projec
 - [ ] With Tank Catalyst 32 and Prestige 6, Guard break costs 50, shields for 53 and returns 5 energy. Check in combat.
 
 Development costs are round(25 × 1.10^(current level − 1)) per step. Ability Notes (test) gate 8, 16, 24 and 32 with 2, 4, 6 and 8 respectively. No approved economy is implied. The detached skill copy receives numeric growth first, then reached ability milestones in ascending order, then P3 and P6. A patch may replace the entire skill explicitly, add numeric deltas, set nested fields, set indexed effect fields and append effects in that order. Later explicit writes to the same field win. Unrelated nested fields survive. Whole arrays are explicit replacements. Resolution records sources. Existing explicit replacements and runtime patches follow progression. Future skin and synergy stages belong before temporary effects. Progression itself does not require a particular activation resource. Shared energy remains unchanged. Tests passed 71 progression and 1,063 management checks.
+
+## 6.4 · Diagnostics and integration
+
+Choose DEV · Profile → Progression lab. Select a hero on the left and a saved comparison on the right. Change Level, Prestige and the four skill fields. Scroll the report. Select From and To for arbitrary level cost previews. In combat, open the same lab for live stats.
+
+- [ ] Preview without saving. Check raw and capped values, stat contributions, resolved effects, patch sources and budgets. Save hero and relaunch. Progression overrides bypass cost but respect bounds. Saving a hero in battle starts a new encounter when leaving the developer panel.
+- [ ] Grant and remove selected resources. Confirm Reset this hero affects only the selected record. Clear resources removes all Drachma and progression stacks including copies. Both resets request confirmation. Other currencies, equipment and unrelated stacks remain intact.
+- [ ] Check the existing hub, party, inventory, combat, HP and shield tests. Temporary changes must disappear on exit.
+
+ui/diagnostics.gd, player/dev_panel.gd and player/profile.gd provide this interface. No schema change. Run tests/progression.gd and tests/stat_resolution.gd for repeatable comparisons, combined bonuses, high defense, high HP and speed, extreme probabilities and skill interactions. Progression passed 120 checks and management passed 1,063.
+
+### Synthetic comparison
+
+Only the six temporary heroes are playable. The test suite also allocates each rarity's authored target equally in weighted HP, ATK and SPD. These synthetic uncapped budgets isolate progression math. They do not estimate combat performance.
+
+| Rarity | L1 P0 | L25 P0 | L1 P6 | L25 P6 | L112 P6 skills 32 |
+|---|---:|---:|---:|---:|---:|
+| Common | 100 | 130.20 | 197.38 | 256.99 | 541.42 |
+| Uncommon | 115 | 153.51 | 226.99 | 303.00 | 665.36 |
+| Rare | 135 | 184.59 | 266.47 | 364.35 | 830.60 |
+| Epic | 160 | 225.96 | 315.81 | 446.00 | 1065.65 |
+| Legendary | 185 | 272.37 | 365.16 | 537.61 | 1357.65 |
+| Unique | 215 | 331.59 | 424.37 | 654.50 | 1747.94 |
+
+The modeled L1 P6 Epic exceeds the L1 P0 Unique. L25 P0 Epic also slightly exceeds it. L25 P6 Common exceeds every L1 P0 target, including Unique. No tuning was changed to force these results. Actual fixtures still differ from these budgets, abilities and caps affect outcomes, and enemy specials remain manual-only on the player side.
