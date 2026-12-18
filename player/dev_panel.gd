@@ -17,8 +17,9 @@ var confirm: ConfirmationDialog
 var initial_pause := false
 var keys: Array
 var warning: Label
-const GOLD = Color("ffce73")
-const BLUE = Color("66daff")
+const B = preload("res://ui/boreal.gd")
+const GOLD = B.GOLD
+const BLUE = B.BLUE
 
 
 func place(node: Control, x: int, y: int, w: int, h: int):
@@ -28,7 +29,7 @@ func place(node: Control, x: int, y: int, w: int, h: int):
 	return node
 
 
-func caption(text: String, x: int, y: int, width: int, color := Color.WHITE) -> Label:
+func caption(text: String, x: int, y: int, width: int, color := B.IVORY) -> Label:
 	var node := Label.new()
 	node.text = text
 	node.clip_text = true
@@ -38,6 +39,7 @@ func caption(text: String, x: int, y: int, width: int, color := Color.WHITE) -> 
 
 func action(text: String, x: int, y: int, w: int, callable: Callable) -> Button:
 	var btn := Button.new()
+	B.interact(btn)
 	btn.text = text
 	btn.pressed.connect(callable)
 	return place(btn, x, y, w, 38)
@@ -47,7 +49,7 @@ func setup(owner_ui, store):
 	host = owner_ui
 	profile = store
 	var bg := ColorRect.new()
-	bg.color = Color("0d182a")
+	bg.color = B.MIDNIGHT
 	place(bg, 0, 0, 1120, 760)
 	caption("DEVELOPMENT ONLY    /    LOCAL PLAYER STATE", 32, 20, 780, GOLD)
 	action("Progression lab", 507, 14, 188, open_lab)

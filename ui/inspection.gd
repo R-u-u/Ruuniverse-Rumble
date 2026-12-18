@@ -1,4 +1,5 @@
 extends RefCounted
+const B = preload("res://ui/boreal.gd")
 
 const CONDITIONS = {
 	"start": "At battle start",
@@ -59,11 +60,11 @@ static func describe(skill: Dictionary) -> String:
 static func body(battle, unit) -> String:
 	var lines := PackedStringArray()
 	if battle:
-		(
-			lines
-			. append(
-				(
-					"[color=#77e8ff]HP %d / %d     Shield %d / %d     Energy %d / %d     Initiative %.1f%%[/color]"
+		lines.append(
+			(
+				B.BLUE_TAG
+				+ (
+					"HP %d / %d     Shield %d / %d     Energy %d / %d     Initiative %.1f%%[/color]"
 					% [
 						unit.hp,
 						unit.stats.hp,
@@ -79,7 +80,7 @@ static func body(battle, unit) -> String:
 	var values := PackedStringArray()
 	for i in unit.KEYS.size():
 		values.append("%s  %s" % [LABELS[i], String.num(unit.stats[unit.KEYS[i]], 2)])
-		if values.size() == 6:
+		if values.size() == 4:
 			lines.append("      ".join(values))
 			values.clear()
 	lines.append("")
@@ -94,18 +95,18 @@ static func body(battle, unit) -> String:
 			text = describe(skill)
 			if battle:
 				text += (
-					"  [color=#91e8bd]Last %.2fs[/color]" % unit.activations[slot]
+					"  " + B.GREEN_TAG + "Last %.2fs[/color]" % unit.activations[slot]
 					if unit.activations.has(slot)
 					else "  ·  Waiting"
 				)
 		var title = labels[i] + (" · " + skill.title if i else "")
 		if not battle and slot != "basic":
 			title += "  Lv. %d" % skill.level
-		lines.append("[color=#ffd485]%s[/color]    %s" % [title, text])
+		lines.append(B.GOLD_TAG + "%s[/color]    %s" % [title, text])
 		i += 1
 	if not battle:
 		return "\n".join(lines)
-	lines.append("\n[color=#77e8ff]ACTIVE EFFECTS[/color]")
+	lines.append("\n" + B.BLUE_TAG + "ACTIVE EFFECTS[/color]")
 	if unit.hp <= 0 or unit.effects.is_empty():
 		lines.append("None")
 	elif unit.hp > 0:
@@ -127,9 +128,9 @@ static func literal(value) -> String:
 	return str(value).replace("[", "[lb]")
 
 
-static func owned_body(owned, unit) -> String:
+static func owned_body(owned, unit, profile) -> String:
 	var lines := PackedStringArray()
-	lines.append("[color=#77e8ff]Level %d     Prestige %d[/color]" % [owned.level, owned.prestige])
+	lines.append(B.BLUE_TAG + "Level %d     Prestige %d[/color]" % [owned.level, owned.prestige])
 	if owned.level != unit.permanent.level or owned.prestige != unit.permanent.prestige:
 		lines.append(
 			(
@@ -137,17 +138,22 @@ static func owned_body(owned, unit) -> String:
 				% [unit.permanent.level, unit.permanent.prestige]
 			)
 		)
-	if not unit.hero.get("description", "").is_empty():
-		lines.append(literal(unit.hero.description))
-	lines.append("\n[color=#77e8ff]EFFECTIVE STATS[/color]")
+	lines.append("\n" + B.BLUE_TAG + "EFFECTIVE STATS[/color]")
 	lines.append(body(null, unit))
-	lines.append("\n[color=#77e8ff]EQUIPPED GEAR[/color]")
+	lines.append("\n" + B.BLUE_TAG + "EQUIPPED GEAR[/color]")
 	if owned.equipment.is_empty():
 		lines.append("No equipped slots recorded")
 	for slot in owned.equipment:
-		lines.append("%s   ·   %s" % [literal(slot), literal(owned.equipment[slot])])
+		lines.append(
+			(
+				"%s   ·   %s"
+				% [
+					literal(slot),
+					literal(profile.unique_item(owned.equipment[slot]).get("name", "Equipped"))
+				]
+			)
+		)
 	lines.append("Skin   ·   " + (literal(owned.skin) if owned.skin else "None selected"))
-	lines.append("\n[color=#aec0d8]Owned ID   ·   " + literal(owned.instance_id) + "[/color]")
 	return "\n".join(lines)
 
 

@@ -107,7 +107,7 @@ func render():
 	var item = materials[resource.selected]
 	var amount = profile.balance(item) if item == "Drachma" else profile.count_stack(item)
 	var lines = PackedStringArray(
-		["[color=#77e8ff]%s owned   %d[/color]" % [profile.Economy.item_name(item), amount]]
+		[B.BLUE_TAG + "%s owned   %d[/color]" % [profile.Economy.item_name(item), amount]]
 	)
 	var snapshot = profile.snapshot()
 	snapshot.heroes[o.instance_id].level = int(start.value)
@@ -140,7 +140,7 @@ func render():
 				% [budget.base, budget.target_base, budget.growth, budget.target_growth]
 			)
 		)
-	lines.append("\n[color=#77e8ff]Preview raw → capped    /    Saved raw → capped[/color]")
+	lines.append("\n" + B.BLUE_TAG + "Preview raw → capped    /    Saved raw → capped[/color]")
 	for i in Config.STATS.size():
 		var key = Config.STATS[i]
 		var row = a.breakdown[key]
@@ -164,7 +164,7 @@ func render():
 				)
 			)
 	lines.append(
-		"\n[color=#77e8ff]Contributions   ·   base + growth + milestone + Prestige[/color]"
+		"\n" + B.BLUE_TAG + "Contributions   ·   base + growth + milestone + Prestige[/color]"
 	)
 	for key in Config.STATS:
 		var r = a.breakdown[key]
@@ -172,15 +172,15 @@ func render():
 			"%s   %.3f + %.3f + %.3f + %.3f" % [key, r.base, r.growth, r.milestone, r.prestige]
 		)
 	for unit in [a, b]:
-		lines.append("\n[color=#77e8ff]" + unit.hero.name + "   ·   Resolved skills[/color]")
+		lines.append("\n" + B.BLUE_TAG + unit.hero.name + "   ·   Resolved skills[/color]")
 		for skill in unit.skills.values():
 			lines.append(skill.title + "   " + Inspect.skill_summary(skill))
 	if host:
-		(
-			lines
-			. insert(
-				0,
-				"[color=#77e8ff]Live targeting   ·   base / permanent / flat / percent / effective[/color]"
+		lines.insert(
+			0,
+			(
+				B.BLUE_TAG
+				+ "Live targeting   ·   base / permanent / flat / percent / effective[/color]"
 			)
 		)
 		var order = 1
@@ -205,7 +205,7 @@ func render():
 		var decisions = host.battle.target_log.duplicate()
 		decisions.reverse()
 		lines.insert(order, "Recent actions, newest first\n" + "\n".join(decisions))
-		lines.append("\n[color=#77e8ff]Live battle   ·   permanent → effective[/color]")
+		lines.append("\n" + B.BLUE_TAG + "Live battle   ·   permanent → effective[/color]")
 		for unit in host.battle.units:
 			lines.append(unit.hero.title + "   " + unit.hero.name)
 			for key in Config.STATS:

@@ -10,6 +10,7 @@ var cards := []
 var status: Label
 var pause_button: Button
 var rates: Array[Button] = []
+var log_panel: Panel
 var history: RichTextLabel
 var refresh_time := 0.0
 
@@ -25,10 +26,12 @@ func _ready() -> void:
 	if session and not profile:
 		profile = session.profile
 	if return_requested.has_connections():
-		leave_button = button(self, "Abandon to hub", Rect2(18, 20, 202, 40), return_requested.emit)
+		leave_button = button(
+			self, "Abandon to hub", Rect2(18, 20, 156, 40), return_requested.emit, "Danger"
+		)
 	else:
-		label(self, "Ruuniverse Rumble", 18, 23, 21, Color.WHITE)
-	status = label(self, "", 357, 27, 17, GREEN)
+		label(self, "Arena", 18, 20, B.SECTION, B.IVORY).theme_type_variation = "Display"
+	status = label(self, "", 380, 29, 15, GREEN)
 	pause_button = button(self, "Pause", Rect2(555, 20, 104, 40), toggle_pause)
 	button(self, "Restart", Rect2(669, 20, 104, 40), restart)
 	for rate in [0.5, 1.0, 2.0, 4.0]:
@@ -40,48 +43,46 @@ func _ready() -> void:
 		)
 		node.toggle_mode = true
 		rates.append(node)
-	var footer := panel(Rect2(794, 564, 308, 178))
-	label(footer, "COMBAT LOG", 14, 10, 14, GOLD)
+	button(self, "DEV log", Rect2(283, 20, 86, 40), toggle_log)
+	log_panel = panel(Rect2(105, 145, 910, 400))
+	log_panel.hide()
+	label(log_panel, "COMBAT LOG", 20, 15, B.BODY, GOLD)
+	button(log_panel, "Close", Rect2(792, 10, 98, 36), toggle_log)
 	history = RichTextLabel.new()
 	history.scroll_following = true
-	history.add_theme_font_size_override("normal_font_size", 13)
-	place(footer, history, Rect2(14, 37, 284, 128))
+	history.add_theme_font_size_override("normal_font_size", B.SMALL)
+	place(log_panel, history, Rect2(20, 54, 866, 326))
 	for side in Roster.PARTIES:
 		for stats in side:
 			var card := {}
 			if cards.size() < Roster.PARTIES[0].size():
-				var width: float = 768.0 / Roster.PARTIES[0].size()
+				var width: float = 1092.0 / Roster.PARTIES[0].size()
 				var tile := panel(Rect2(18 + cards.size() * width, 564, width - 8, 178))
 				card.nameplate = label(
 					tile, "%s  %s  %d★" % [stats.title, stats.name, stats.rarity], 10, 4, 15, BLUE
 				)
-				card.hp = label(tile, "", 135, 5, 13, Color.WHITE)
+				card.hp = label(tile, "", 183, 5, 14, B.IVORY)
 				card.hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-				card.hp.size.x = width - 153
-				card.shield = label(tile, "", 10, 81, 13, Color("88c8ff"))
+				card.hp.size.x = width - 201
+				card.shield = label(tile, "", 10, 81, 13, B.SHIELD)
 				card.tile = tile
 				card.energy = label(tile, "", 10, 53, 13, GOLD)
 				card.status = label(tile, "", 114, 82, 12, MUTED)
 				card.status.clip_text = true
 				card.status.size = Vector2(width - 132, 19)
 				for i in 3:
-					var bar := ProgressBar.new()
-					bar.show_percentage = false
-					bar.step = 0
-					bar.add_theme_stylebox_override("background", box(INK, 4))
-					bar.add_theme_stylebox_override("fill", box([GREEN, BLUE, GOLD][i], 4))
-					place(tile, bar, Rect2(10, [28, 43, 74][i], width - 28, 7))
-					card[i] = bar
+					card[i] = meter(
+						tile,
+						Rect2(10, [28, 43, 74][i], width - 28, 7),
+						["Health", "Initiative", "Energy"][i]
+					)
 				for slot in ["catalyst", "climax"]:
 					var y := 103 if slot == "catalyst" else 139
 					var btn := button(
 						tile, "", Rect2(8, y, width - 24, 32), use_skill.bind(cards.size(), slot)
 					)
-					btn.add_theme_font_size_override("font_size", 13)
-					btn.add_theme_stylebox_override(
-						"normal", box(GOLD if slot == "catalyst" else BLUE)
-					)
-					btn.add_theme_color_override("font_color", INK)
+					btn.add_theme_font_size_override("font_size", B.SMALL)
+					btn.theme_type_variation = "Primary" if slot == "catalyst" else "Button"
 					card[slot] = btn
 				card.action = card.catalyst
 			else:
@@ -90,7 +91,7 @@ func _ready() -> void:
 	add_inspection()
 	restart()
 	if profile:
-		button(self, "DEV · Profile", Rect2(239, 20, 110, 40), open_dev)
+		button(self, "DEV", Rect2(183, 20, 91, 40), open_dev)
 		developer = preload("res://player/dev_panel.gd").new()
 		place(self, developer, Rect2(0, 0, 1120, 760))
 		developer.setup(self, profile)
@@ -102,6 +103,13 @@ func _ready() -> void:
 			)
 		):
 			open_dev()
+
+
+func toggle_log():
+	close_inspector()
+	log_panel.visible = not log_panel.visible
+	if log_panel.visible:
+		B.fade(log_panel, B.TAB)
 
 
 func open_dev():
@@ -119,6 +127,7 @@ func restart() -> void:
 	if results:
 		retry_battle()
 		return
+	log_panel.hide()
 	close_inspector()
 	update_notices(10)
 	if field:
@@ -147,7 +156,7 @@ func write_log(message: String) -> void:
 	history.push_color(MUTED)
 	history.add_text("%06.2f s     " % battle.elapsed)
 	history.pop()
-	var color = Color.WHITE
+	var color = B.IVORY
 	if "Passive" in message:
 		color = GOLD
 	elif "Shield" in message:
@@ -230,6 +239,8 @@ func refresh() -> void:
 		if card.action:
 			card.nameplate.text = "%s  %s  %d★" % [hero.title, hero.name, hero.rarity]
 			card[1].value = unit.initiative_fraction() * 100.0
+			card[2].value = 100.0 * unit.energy / Battle.ENERGY_CAP
+			card.nameplate.add_theme_color_override("font_color", B.RARITY[hero.rarity])
 			card.energy.text = (
 				"Energy %d/%d      Initiative %d%%"
 				% [unit.energy, Battle.ENERGY_CAP, card[1].value]
@@ -240,15 +251,13 @@ func refresh() -> void:
 					continue
 				var sign_text := "−" if e.get("harmful", false) or e.type == "dot" else "+"
 				var remaining = "" if is_inf(e.end) else " %.1fs" % maxf(0, e.end - battle.elapsed)
-				active.append(sign_text + str(e.id) + remaining)
+				active.append(sign_text + str(e.id).capitalize() + remaining)
 			card.status.text = "  ".join(active) if unit.hp else "Defeated"
 			card.status.tooltip_text = card.status.text
-			var info := PackedStringArray([unit.hero.description])
-			for key in unit.KEYS:
-				info.append("%s   %.2f" % [key.to_upper(), unit.stats[key]])
-			for key in ["passive1", "passive2"]:
-				info.append(unit.skills[key].title + " · " + Inspect.describe(unit.skills[key]))
-			card.tile.tooltip_text = "\n".join(info)
+			var summary = PackedStringArray([hero.name + " · " + Inspect.classification(hero)])
+			for n in unit.KEYS.size():
+				summary.append("%s   %.2f" % [Inspect.LABELS[n], unit.stats[unit.KEYS[n]]])
+			card.tile.tooltip_text = "\n".join(summary)
 			for slot in ["catalyst", "climax"]:
 				var skill: Dictionary = unit.skills[slot]
 				var cooldown := maxf(0, unit.ready.get(skill.id, 0) - battle.elapsed)
@@ -259,8 +268,16 @@ func refresh() -> void:
 					"%s\nRequires %d energy. Cooldown %.1fs. Remaining %.1fs."
 					% [Inspect.resolved_text(skill), skill.cost, skill.cooldown, cooldown]
 				)
-				if not skill.condition.is_empty():
-					btn.tooltip_text += "\n" + str(skill.condition)
+				if skill.condition.has("below"):
+					btn.tooltip_text += (
+						"\nRequires HP at or below %.1f%%." % (100 * skill.condition.below)
+					)
+				if skill.condition.has("status"):
+					btn.tooltip_text += (
+						"\nRequires " + str(skill.condition.status).capitalize() + "."
+					)
+				if cooldown > 0:
+					btn.text += "   %.1fs" % cooldown
 
 
 const Inspect = preload("res://ui/inspection.gd")
@@ -283,7 +300,7 @@ func add_inspection() -> void:
 			"font_color", BLUE if index < Roster.PARTIES[0].size() else RED
 		)
 		var passive := label(self, "", x, 138, 13, GOLD)
-		var notice := label(self, "", x, 158, 13, Color.WHITE)
+		var notice := label(self, "", x, 158, 13, B.IVORY)
 		for line in [passive, notice]:
 			line.add_theme_color_override("font_outline_color", INK)
 			line.add_theme_constant_override("outline_size", 5)
@@ -293,7 +310,7 @@ func add_inspection() -> void:
 			{"button": control, "passive": passive, "notice": notice, "p_time": 0.0, "n_time": 0.0}
 		)
 	inspector = panel(Rect2(130, 143, 860, 400))
-	heading = label(inspector, "", 22, 15, 21, Color.WHITE)
+	heading = label(inspector, "", 22, 15, 21, B.IVORY)
 	button(inspector, "Close", Rect2(746, 12, 95, 34), close_inspector)
 	details = RichTextLabel.new()
 	details.bbcode_enabled = true
@@ -304,6 +321,7 @@ func add_inspection() -> void:
 
 
 func inspect(index: int) -> void:
+	log_panel.hide()
 	if selected == index:
 		close_inspector()
 		return
@@ -319,6 +337,7 @@ func inspect(index: int) -> void:
 	)
 	details.text = Inspect.body(battle, unit)
 	details.scroll_to_line(0)
+	heading.add_theme_color_override("font_color", B.RARITY[hero.rarity])
 	inspector.show()
 	refresh()
 
@@ -336,6 +355,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if developer and developer.visible:
 			developer.close()
 			return
+		log_panel.hide()
 		close_inspector()
 
 
@@ -396,6 +416,7 @@ func retry_battle():
 				child is Control
 				and child != developer
 				and child != inspector
+				and child != log_panel
 				and not child.is_queued_for_deletion()
 			):
 				child.show()

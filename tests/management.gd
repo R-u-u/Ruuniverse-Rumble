@@ -61,14 +61,21 @@ func last_card(view, card):
 		view.scroll.get_global_rect().grow(1).encloses(card.get_global_rect()),
 		"Last card reachable"
 	)
-	check(
-		view.scroll.get_global_rect().end.x < view.details.global_position.x, "Independent details"
-	)
-	var last_end := 0.0
+	if view.details:
+		check(
+			view.scroll.get_global_rect().end.x < view.details.global_position.x,
+			"Independent details"
+		)
+	else:
+		check(view.column.columns == 6, "Six portraits per row")
+	var visited = []
 	for child in view.column.get_children():
 		if child.visible:
-			check(child.position.y >= last_end, "Cards do not overlap")
-			last_end = child.position.y + child.size.y
+			var rect = child.get_rect()
+			check(
+				not visited.any(func(other): return rect.intersects(other)), "Cards do not overlap"
+			)
+			visited.append(rect)
 	card.pressed.emit()
 	check(card.button_pressed, "Last card selectable")
 
@@ -108,6 +115,7 @@ func exercise(hub, p):
 	var h = hub.destination
 	check(h.matches.size() == p.heroes.size(), "Every owned instance")
 	await last_card(h, h.roster_buttons[h.matches.back()])
+	h.page.back()
 	for mode in 4:
 		choose(h.order, mode)
 		var previous
@@ -134,13 +142,18 @@ func exercise(hub, p):
 	h.reset_filters()
 	var first = p.party[0]
 	h.roster_buttons[first].pressed.emit()
-	var title = h.heading.text
-	var body = h.details.text
+	var title = h.page.identity.text
+	var body = h.page.report.text
+	for tab in ["skins", "equipment", "catalyst"]:
+		h.page.select(tab)
+		body += "\n" + h.page.report.text
+	check("P7" in h.page.rank_label.text, "Legacy Prestige visible")
+	check("unit-000" not in body, "Private gear reference")
 	for phrase in [
-		"Prestige 7",
+		"P6",
 		"test-skin",
 		"test-slot",
-		"unit-000",
+		"Test record",
 		"Lv. 2",
 		"Lv. 3",
 		"Lv. 4",
@@ -150,10 +163,24 @@ func exercise(hub, p):
 		"SPD"
 	]:
 		check(phrase in body, phrase)
+	h.page.back()
 	h.back_button.pressed.emit()
 	hub.navigation.Party.pressed.emit()
 	var party = hub.destination
-	check(party.heading.text == title and party.details.text == body, "Same preview")
+	check(title in party.heading.text and "Prestige 7" in party.details.text, "Same hero")
+	for phrase in [
+		"Test record",
+		"test-slot",
+		"test-skin",
+		"Lv. 2",
+		"Lv. 3",
+		"Lv. 4",
+		"Lv. 5",
+		"Basic",
+		"HP",
+		"SPD"
+	]:
+		check(phrase in party.details.text, phrase)
 	party.roster_buttons["copy-000"].pressed.emit()
 	check(party.slot_buttons[0].disabled, "Locked selection")
 	party.assign(0)
@@ -168,7 +195,9 @@ func exercise(hub, p):
 	check(inv.matches.size() == 120 and "Quantity    1" in inv.details.text, "Stacks")
 	choose(inv.category, 2)
 	check(inv.matches.size() == 120 and inv.heading.text == "Test record", "Unique instances")
-	for phrase in ["Sample [text]", "attack", "4.5", "Upgrade    2", "unit-000", "Test group"]:
+	for phrase in [
+		"Sample [text]", "attack", "4.5", "Upgrade    2", "Unique equipment", "Test group"
+	]:
 		check(phrase in inv.details.text, phrase)
 	inv.rows["unique/unit-001"].pressed.emit()
 	check(
