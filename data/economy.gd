@@ -1,5 +1,6 @@
 extends RefCounted
 
+const GearRules = preload("res://data/gear_rules.gd")
 const Config = preload("res://data/balance.gd")
 const LEVEL_COSTS = {
 	1: [20, 0.08], 2: [30, 0.09], 3: [45, 0.10], 4: [70, 0.11], 5: [100, 0.12], 6: [150, 0.13]
@@ -14,6 +15,12 @@ static func maker(tier: int) -> String:
 
 static func materials() -> Dictionary:
 	var result = {NECTAR: {"name": "Nectar", "category": "Fusion", "stackable": true}}
+	result[GearRules.PART] = {
+		"name": "Test gear parts", "category": "Equipment materials", "stackable": true
+	}
+	result[GearRules.SEAL] = {
+		"name": "Test gear seals", "category": "Equipment materials", "stackable": true
+	}
 	result[ABILITY_ITEM] = {
 		"name": "Ability Notes (test)", "category": "Ability materials", "stackable": true
 	}

@@ -67,7 +67,7 @@ func resolve() -> void:
 		triggered.emit(item[0], owner)
 		if owner.hp <= 0:
 			continue
-		for slot in ["passive1", "passive2"]:
+		for slot in ["passive1", "passive2"] + owner.gear_slots:
 			var skill: Dictionary = owner.skills[slot]
 			var key = str(owner.get_instance_id()) + slot
 			if skill.event != item[0] or fired.has(key) or not eligible(owner, skill):
@@ -226,6 +226,7 @@ func expire(target, e) -> void:
 func heal(target, amount: int, source = null, origin := "Heal") -> void:
 	if target.hp <= 0:
 		return
+	amount = roundi(amount * target.healing_factor)
 	var gain := clampi(amount, 0, target.stats.hp - target.hp)
 	var provider = source if source else target
 	provider.totals.healed += gain

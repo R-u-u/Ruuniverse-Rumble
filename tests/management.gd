@@ -146,7 +146,7 @@ func exercise(hub, p):
 	var body = h.page.report.text
 	for tab in ["skins", "equipment", "catalyst"]:
 		h.page.select(tab)
-		body += "\n" + h.page.report.text
+		body += "\n" + (h.page.gear_view.info.text if tab == "equipment" else h.page.report.text)
 	check("P7" in h.page.rank_label.text, "Legacy Prestige visible")
 	check("unit-000" not in body, "Private gear reference")
 	for phrase in [

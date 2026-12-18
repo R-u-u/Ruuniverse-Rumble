@@ -81,8 +81,8 @@ static func quote(p: Dictionary, id: String, track: String, target) -> Dictionar
 	else:
 		projected[track] = target
 	q.projected = projected
-	q.before = Resolver.permanent(hero, record)
-	q.after = Resolver.permanent(hero, projected)
+	q.before = Resolver.permanent(hero, record, p.inventory.unique)
+	q.after = Resolver.permanent(hero, projected, p.inventory.unique)
 	q.error = shortage(p, q)
 	return q
 

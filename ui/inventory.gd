@@ -14,7 +14,8 @@ var preview_icon: Control
 
 func _ready():
 	header("Inventory")
-	var inv: Dictionary = profile.snapshot().inventory
+	var snapshot = profile.snapshot()
+	var inv: Dictionary = snapshot.inventory
 	var categories := [STACK, UNIQUE]
 	collection(158, 725)
 	details.position.y = 232
@@ -42,7 +43,9 @@ func _ready():
 			categories.append(group)
 		var title := str(definition.get("name", item.get("name", ""))).strip_edges()
 		entries["unique/" + id] = {
-			"title": title if title else item.item,
+			"title":
+			(title + " · " + id.left(6)) if definition else (title if title else item.item),
+			"owner": profile.GearActions.owner(snapshot, id),
 			"category": group,
 			"kind": UNIQUE,
 			"id": id,
@@ -65,8 +68,17 @@ func item_card(key: String, record: Dictionary) -> Button:
 	var color = B.RARITY[tier] if tier else B.BRASS
 	mark(btn, Rect2(12, 10, 56, 56), "materials" if stack else "items", 0, color, record.asset)
 	var info = "× %d" % record.quantity if stack else "Level %d" % record.data.level
+	if not stack and record.data.has("gear_version"):
+		info = (
+			"Lv.%d · %s · %s"
+			% [
+				record.data.level,
+				record.category,
+				profile.owned_copy(record.owner).definition.name if record.owner else "Free"
+			]
+		)
 	row_text(btn, record.title, Rect2(80, 12, 274, 25), B.BODY, B.IVORY)
-	row_text(btn, info, Rect2(80, 41, 154, 22), 15, MUTED)
+	row_text(btn, info, Rect2(74, 41, 173, 22), 13, MUTED)
 	if tier:
 		mark(btn, Rect2(235, 40, 116, 22), "stars", tier, color)
 	btn.tooltip_text = record.title + "   " + info
@@ -127,7 +139,29 @@ func inspect_item(key: String):
 			lines.append("Category    " + record.category)
 		lines.append("Level    %d     ·     Upgrade    %d" % [item.level, item.upgrade])
 		if item.has("gear_version"):
-			lines.append_array(gear_lines(item))
+			lines.append(
+				(
+					"Owner   "
+					+ (
+						profile.owned_copy(record.owner).definition.name
+						if record.owner
+						else "Unequipped"
+					)
+				)
+			)
+			var levels = Gear.definitions[item.item].levels
+			lines.append(
+				(
+					"Maximum %d · Milestones reached %s"
+					% [
+						levels.maximum,
+						str(levels.milestones.filter(func(n): return n <= item.level))
+					]
+				)
+			)
+			lines.append_array(Inspect.gear_lines(item))
+			if item.gear_rolls.secondary.is_empty():
+				lines.append("Secondary · None")
 			details.bbcode_enabled = false
 			show_details(record.title, "\n".join(lines))
 			return
@@ -140,23 +174,3 @@ func inspect_item(key: String):
 			lines.append("%s    %s" % [stat, item.attributes[stat]])
 	details.bbcode_enabled = false
 	show_details(record.title, "\n".join(lines))
-
-
-func gear_lines(item: Dictionary) -> PackedStringArray:
-	var definition = Gear.definitions[item.item]
-	var lines = PackedStringArray([definition.description])
-	for group in ["primary", "secondary"]:
-		lines.append("\n" + group.capitalize())
-		if item.gear_rolls[group].is_empty():
-			lines.append("None")
-		for roll in item.gear_rolls[group]:
-			var stat = Inspect.LABELS[Gear.Balance.STATS.find(roll.stat)]
-			var amount = String.num(roll.value, 4) + " flat"
-			if roll.mode == "relative":
-				amount = String.num(roll.value * 100, 2) + "% relative"
-			if roll.mode == "points":
-				amount = String.num(roll.value * 100, 2) + " percentage points"
-			lines.append(stat + "   +" + amount)
-	if not definition.effects.is_empty():
-		lines.append("\nSpecial effect reserved · inactive")
-	return lines
