@@ -9,7 +9,7 @@ var matches := []
 
 func _ready():
 	header("Heroes")
-	load_collection(165, 728)
+	load_collection(150, 728, true)
 	var stars := []
 	var levels := []
 	var classes := []
@@ -100,6 +100,11 @@ func filter_rows(_index := 0):
 var page
 
 
+func inspect_hero(id: String):
+	selected_id = id
+	highlight(roster_buttons, id)
+
+
 func choose_hero(id: String):
 	inspect_hero(id)
 	if page:
@@ -117,14 +122,12 @@ func close_page():
 	var focus_id = selected_id
 	for child in get_children():
 		child.process_mode = Node.PROCESS_MODE_INHERIT
+	page.hide()
 	page.queue_free()
+	B.fade(scroll)
 	page = null
 	records = profile.snapshot().heroes
-	var record = records[focus_id]
-	progress_labels[focus_id].text = (
-		"%s    Level %d    ·    Prestige %d"
-		% [Inspect.rarity(catalog[record.definition]), record.level, record.prestige]
-	)
+	update_progress(focus_id)
 	var levels = []
 	var old_level = level.get_item_metadata(level.selected)
 	for row in records.values():

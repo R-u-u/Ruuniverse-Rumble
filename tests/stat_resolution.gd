@@ -222,8 +222,16 @@ func run():
 		for route in ["Heroes", "Party"]:
 			hub.navigation[route].pressed.emit()
 			hub.destination.roster_buttons[key].pressed.emit()
-			var body = hub.destination.details.text
-			check("HP  470" in body and "ATK  48.22" in body, route + " inspection")
+			if route == "Heroes":
+				var body = hub.destination.page.report.get_parsed_text()
+				check(
+					"HP" in body and "470" in body and "ATK" in body and "48.22" in body,
+					"Hero table"
+				)
+				hub.destination.page.back()
+			else:
+				var body = hub.destination.details.text
+				check("HP  470" in body and "ATK  48.22" in body, route + " inspection")
 			hub.destination.back()
 		hub.open_arena()
 		var tank = hub.destination.battle.units[0]

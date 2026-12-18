@@ -4,7 +4,9 @@ const Config = preload("res://data/balance.gd")
 const Economy = preload("res://data/economy.gd")
 const Upgrades = preload("res://player/upgrades.gd")
 const Inspect = preload("res://ui/inspection.gd")
-const Dummy = preload("res://arena/dummy.gd")
+var prestige_mark: Control
+var level_meter: ProgressBar
+var rank_label: Label
 var id: String
 var track = "level"
 var identity: Label
@@ -23,18 +25,18 @@ var policy: Label
 func setup(store, key):
 	profile = store
 	id = key
-	panel(Rect2(0, 0, 1120, 760))
 	var side = panel(Rect2(22, 20, 275, 720))
-	side.add_theme_stylebox_override("panel", box(Color("101c30")))
+	panel(Rect2(308, 103, 790, 450))
 	var hero = profile.owned_copy(id).definition
-	var portrait = Dummy.new()
-	portrait.tint = hero.visual.get("color", BLUE)
-	portrait.scale = Vector2.ONE * 1.8
-	portrait.position = Vector2(135, 155)
-	side.add_child(portrait)
-	identity = label(side, "", 18, 173, 17, Color.WHITE)
-	identity.size = Vector2(242, 155)
-	identity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tint = B.RARITY[hero.rarity]
+	mark(side, Rect2(20, 8, 235, 150), "illustrations", 0, tint, hero.id)
+	identity = centered(side, hero.name, Rect2(6, 156, 263, 38), B.SECTION, B.IVORY, true)
+	mark(side, Rect2(24, 196, 115, 21), "stars", hero.rarity, tint)
+	centered(side, Config.RARITIES[hero.rarity][0], Rect2(134, 193, 118, 26), B.BODY, tint)
+	centered(side, Inspect.classification(hero), Rect2(6, 219, 263, 25), 15, MUTED)
+	rank_label = label(side, "", 20, 257, 15, GOLD)
+	prestige_mark = mark(side, Rect2(131, 256, 123, 22), "prestige")
+	level_meter = meter(side, Rect2(20, 292, 235, 6), "Level")
 	var sections = {
 		"level": "Overview & Level",
 		"catalyst": "Abilities",
@@ -47,15 +49,20 @@ func setup(store, key):
 			side,
 			sections[key_name],
 			Rect2(16, 332 + tabs.size() * 56, 243, 46),
-			select.bind(key_name)
+			select.bind(key_name),
+			"Tab"
 		)
+		tabs[key_name].toggle_mode = true
 	back_button = button(side, "‹  Hero Collection", Rect2(16, 650, 243, 48), back)
-	title_label = label(self, "", 324, 24, 26, Color.WHITE)
+	title_label = label(self, "", 324, 24, B.TITLE, B.IVORY)
+	title_label.theme_type_variation = "Display"
 	upcoming = label(self, "", 324, 71, 16, BLUE)
 	report = RichTextLabel.new()
 	report.bbcode_enabled = true
 	report.add_theme_font_size_override("normal_font_size", 17)
 	report.add_theme_constant_override("line_separation", 6)
+	report.add_theme_constant_override("table_v_separation", 12)
+	report.add_theme_constant_override("table_h_separation", 14)
 	place(self, report, Rect2(324, 118, 760, 430))
 	controls = Control.new()
 	place(self, controls, Rect2(324, 570, 760, 128))
@@ -66,7 +73,7 @@ func setup(store, key):
 	button(controls, "+1", Rect2(130, 0, 74, 45), preset.bind("one"))
 	button(controls, "Next milestone", Rect2(215, 0, 164, 45), preset.bind("next"))
 	button(controls, "Max affordable", Rect2(390, 0, 170, 45), preset.bind("max"))
-	buy = button(controls, "Upgrade", Rect2(572, 0, 180, 45), purchase)
+	buy = button(controls, "Upgrade", Rect2(572, 0, 180, 45), purchase, "Primary")
 	policy = label(controls, "", 0, 60, 16, GOLD)
 	policy.size = Vector2(752, 62)
 	policy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -86,32 +93,23 @@ func select(section: String):
 	notice.text = ""
 	refresh_page()
 	report.scroll_to_line(0)
+	B.fade(report, B.TAB)
 
 
 func refresh_page():
 	var owned = profile.owned_copy(id)
-	var hero = owned.definition
-	identity.text = (
-		"%s   %d★ %s\n%s\nLevel %d / %d   ·   P%d / %d\n%s"
-		% [
-			hero.name,
-			hero.rarity,
-			Config.RARITIES[hero.rarity][0],
-			Inspect.classification(hero),
-			owned.level,
-			Config.LEVEL_MAX,
-			owned.prestige,
-			Config.PRESTIGE_MAX,
-			id
-		]
-	)
+	rank_label.text = "Lv. %d    P%d" % [owned.level, owned.prestige]
+	prestige_mark.amount = owned.prestige
+	prestige_mark.queue_redraw()
+	level_meter.max_value = Config.LEVEL_MAX
+	level_meter.value = owned.level
 	var is_skill = track in profile.Schema.SLOTS
 	ability_menu.visible = is_skill
 	if is_skill:
 		ability_menu.select(profile.Schema.SLOTS.find(track))
 	var section = "catalyst" if is_skill else track
 	for key in tabs:
-		tabs[key].disabled = key == section
+		tabs[key].set_pressed_no_signal(key == section)
 	title_label.text = tabs[section].text
 	if track in ["equipment", "skins"]:
 		show_reserved(owned)
@@ -129,7 +127,7 @@ func refresh_page():
 	target.value = target.min_value
 	target.set_block_signals(false)
 	controls.visible = not maximum and record.unlocked
-	report.size.y = 430 if controls.visible else 560
+	report.size.y = 420
 	upcoming.text = "Current %d / %d    ·    " % [info[0], info[1]]
 	if maximum:
 		upcoming.text += "Maximum reached"
@@ -165,15 +163,25 @@ func preview():
 	var lines = PackedStringArray()
 	var before = Upgrades.Resolver.permanent(owned.definition, p.heroes[id])
 	var after = q.get("after", before)
-	lines.append("[color=#77e8ff]Stat                    Current   →   Projected[/color]")
-	for i in Config.STATS.size():
-		var key = Config.STATS[i]
-		lines.append(
-			(
-				"%-8s          %8.2f    →    %.2f"
-				% [Inspect.LABELS[i], before.rows[key].permanent, after.rows[key].permanent]
-			)
-		)
+	if track not in profile.Schema.SLOTS:
+		var cells = "[table=7]"
+		for name in ["Stat", "Current", "Projected", "        ", "Stat", "Current", "Projected"]:
+			cells += "[cell=1]" + B.GOLD_TAG + name + "[/color][/cell]"
+		for row in 6:
+			for i in [row, row + 6]:
+				if i >= 6:
+					cells += "[cell=1] [/cell]"
+				var key = Config.STATS[i]
+				var current = before.rows[key].permanent
+				var projected = after.rows[key].permanent
+				var value = "%.2f" % projected
+				if current != projected:
+					value = B.GREEN_TAG + value + "[/color]"
+				cells += (
+					"[cell=1]%s[/cell][cell=1]%.2f[/cell][cell=1]%s[/cell]"
+					% [Inspect.LABELS[i], current, value]
+				)
+		lines.append(cells + "[/table]\n")
 	if track == "prestige":
 		lines.insert(
 			0,
@@ -203,7 +211,12 @@ func preview():
 					)
 		for key in Config.STATS:
 			if before.rows[key].prestige != 0:
-				lines.append("%s  Prestige bonus  %+.2f" % [key, before.rows[key].prestige])
+				lines.append(
+					(
+						"%s  Prestige bonus  %+.2f"
+						% [Inspect.LABELS[Config.STATS.find(key)], before.rows[key].prestige]
+					)
+				)
 	if track in profile.Schema.SLOTS:
 		lines = ability_lines(owned, q, p.heroes[id])
 	if controls.visible:
@@ -226,7 +239,11 @@ func preview():
 			costs.append(
 				(
 					"%s ×%d  (own %d)"
-					% [Economy.item_name(item), q.items[item], p.inventory.stacks.get(item, 0)]
+					% [
+						Economy.item_name(item).trim_suffix(" (test)"),
+						q.items[item],
+						p.inventory.stacks.get(item, 0)
+					]
 				)
 			)
 		policy.text = "     ·     ".join(costs)
@@ -236,6 +253,8 @@ func preview():
 		buy.disabled = q.error != "" or profile.files.locked
 		notice.text = "Read-only profile." if profile.files.locked else q.error
 		notice.add_theme_color_override("font_color", RED)
+		if buy.disabled:
+			B.feedback(policy, RED)
 	if owned.level != before.level or owned.prestige != before.prestige:
 		lines.insert(
 			0,
@@ -249,7 +268,16 @@ func purchase():
 	if ok:
 		notice.text = ""
 		refresh_page()
-	notice.add_theme_color_override("font_color", GREEN if ok else RED)
+	if ok and track == "prestige":
+		prestige_mark.pivot_offset = prestige_mark.size * 0.5
+		prestige_mark.scale = Vector2.ONE * 1.3
+		B.animate(prestige_mark, "scale", Vector2.ONE, B.PULSE)
+		B.feedback(prestige_mark, B.IVORY * 1.8)
+	elif ok:
+		B.feedback(title_label, GOLD)
+	else:
+		B.feedback(policy, RED)
+	notice.add_theme_color_override("font_color", GREEN if ok and notice.text == "" else RED)
 	if not ok:
 		notice.text = profile.message
 	elif notice.text == "":
@@ -261,18 +289,18 @@ func purchase():
 func ability_lines(owned, q, record):
 	var lines = PackedStringArray()
 	var live = owned.resolve(track)
-	lines.append("[color=#77e8ff]%s   ·   Current Lv. %d[/color]" % [live.title, live.level])
+	lines.append(B.BLUE_TAG + "%s   ·   Current Lv. %d[/color]" % [live.title, live.level])
 	lines.append(Inspect.skill_summary(live))
 	if q.has("projected"):
 		var projected = profile.owned_copy(id)
 		projected.ability_levels = q.projected.ability_levels
-		lines.append("\n[color=#ffd485]Projected Lv. %d[/color]" % q.target)
+		lines.append("\n" + B.GOLD_TAG + "Projected Lv. %d[/color]" % q.target)
 		lines.append(Inspect.skill_summary(projected.resolve(track)))
 		var gate = Upgrades.next_gate(record, track)
 		var change = owned.definition[track].milestones.get(gate, {})
 		lines.append("Milestone %d   ·   %s" % [gate, change.get("label", "No additional change")])
 	lines.append(
-		"\n[color=#77e8ff]Basic[/color]   " + Inspect.resolved_text(owned.resolve("basic"))
+		"\n" + B.BLUE_TAG + "Basic[/color]   " + Inspect.resolved_text(owned.resolve("basic"))
 	)
 	for i in profile.Schema.SLOTS.size():
 		var slot = profile.Schema.SLOTS[i]
@@ -281,8 +309,12 @@ func ability_lines(owned, q, record):
 		var skill = owned.resolve(slot)
 		lines.append(
 			(
-				"\n[color=#77e8ff]%s   ·   %s   Lv. %d / %d[/color]"
-				% [ability_menu.get_item_text(i), skill.title, skill.level, Config.ABILITY_MAX]
+				"\n"
+				+ B.BLUE_TAG
+				+ (
+					"%s   ·   %s   Lv. %d / %d[/color]"
+					% [ability_menu.get_item_text(i), skill.title, skill.level, Config.ABILITY_MAX]
+				)
 			)
 		)
 		lines.append(Inspect.skill_summary(skill))
@@ -291,7 +323,7 @@ func ability_lines(owned, q, record):
 
 func show_reserved(owned):
 	controls.hide()
-	report.size.y = 560
+	report.size.y = 420
 	upcoming.text = "Read only   ·   Transactions unavailable"
 	var lines = PackedStringArray()
 	if track == "skins":
@@ -303,22 +335,25 @@ func show_reserved(owned):
 		)
 		lines.append("Skin selection and acquisition are unavailable.")
 	else:
-		lines.append("Equipment contributes no combat stats in this build.")
+		lines.append("Equipped items")
 		if owned.equipment.is_empty():
-			lines.append("No equipped slots recorded. Slot layout is pending.")
+			lines.append("No items equipped.")
 		for slot in owned.equipment:
 			var ref = owned.equipment[slot]
 			var item = profile.unique_item(ref)
 			lines.append(
 				(
-					"\n[color=#77e8ff]%s   ·   %s[/color]"
-					% [
-						Inspect.literal(slot),
-						Inspect.literal(item.get("name", item.get("item", ref)))
-					]
+					"\n"
+					+ B.BLUE_TAG
+					+ (
+						"%s   ·   %s[/color]"
+						% [
+							Inspect.literal(slot),
+							Inspect.literal(item.get("name", item.get("item", "Unassigned")))
+						]
+					)
 				)
 			)
-			lines.append("Instance   " + Inspect.literal(ref))
 			if item.has("description"):
 				lines.append(Inspect.literal(item.description))
 			lines.append("Stored attributes   " + Inspect.literal(item.get("attributes", {})))

@@ -81,7 +81,14 @@ func run():
 	for id in initial.heroes:
 		collection.roster_buttons[id].pressed.emit()
 		var page = collection.page
-		check(page.id == id and id in page.identity.text, "Identity")
+		check(
+			(
+				page.id == id
+				and page.identity.text == hub.profile.owned_copy(id).definition.name
+				and id not in page.identity.text
+			),
+			"Identity"
+		)
 		for section in ["equipment", "skins"]:
 			page.select(section)
 			check(not page.controls.visible and "unavailable" in page.upcoming.text, "Read only")

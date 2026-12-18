@@ -23,12 +23,11 @@ func _ready():
 		slot.clip_text = true
 		slot_buttons.append(slot)
 		remove_buttons.append(
-			button(self, "Remove", Rect2(x, 594, width - 12, 34), clear_slot.bind(i))
+			button(self, "Remove", Rect2(x, 594, width - 12, 34), clear_slot.bind(i), "Danger")
 		)
 	status = label(self, "", 32, 677, 16, MUTED)
 	save_button = button(self, "Save formation", Rect2(852, 659, 235, 60), save)
-	save_button.add_theme_stylebox_override("normal", box(GOLD))
-	save_button.add_theme_color_override("font_color", INK)
+	save_button.theme_type_variation = "Primary"
 	discard = confirmation(
 		"Discard unsaved formation?",
 		"Your last saved formation will remain active.",
@@ -66,7 +65,7 @@ func update_controls():
 		slot_buttons[i].text = "A%d    %s" % [i + 1, title]
 		slot_buttons[i].disabled = not records[selected_id].unlocked
 		slot_buttons[i].add_theme_color_override(
-			"font_color", BLUE if key == selected_id else Color.WHITE
+			"font_color", BLUE if key == selected_id else B.IVORY
 		)
 		remove_buttons[i].disabled = key == ""
 	save_button.disabled = draft.has("") or draft == saved or profile.files.locked
