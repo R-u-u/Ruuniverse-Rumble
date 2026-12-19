@@ -31,6 +31,7 @@ func _ready():
 			"tier": catalog.get(key, {}).get("rarity", 0),
 			"group": catalog.get(key, {}).get("category", STACK)
 		}
+	var copies = Inspect.copy_names(inv.unique)
 	for id in inv.unique:
 		var item = inv.unique[id]
 		var definition = Gear.definitions[item.item] if item.has("gear_version") else {}
@@ -43,8 +44,7 @@ func _ready():
 			categories.append(group)
 		var title := str(definition.get("name", item.get("name", ""))).strip_edges()
 		entries["unique/" + id] = {
-			"title":
-			(title + " · " + id.left(6)) if definition else (title if title else item.item),
+			"title": copies[id] if definition else (title if title else item.item),
 			"owner": profile.GearActions.owner(snapshot, id),
 			"category": group,
 			"kind": UNIQUE,
@@ -66,7 +66,7 @@ func item_card(key: String, record: Dictionary) -> Button:
 	var tier = tier_of(record)
 	trim_card(btn, tier)
 	var color = B.RARITY[tier] if tier else B.BRASS
-	mark(btn, Rect2(12, 10, 56, 56), "materials" if stack else "items", 0, color, record.asset)
+	item_icon(btn, Rect2(12, 10, 56, 56), record)
 	var info = "× %d" % record.quantity if stack else "Level %d" % record.data.level
 	if not stack and record.data.has("gear_version"):
 		info = (
@@ -98,7 +98,7 @@ func filter_rows(_index := 0):
 		rows[key].visible = include
 		if include:
 			matches.append(key)
-	total.text = "%d of %d records" % [matches.size(), entries.size()]
+	total.text = "%d of %d items" % [matches.size(), entries.size()]
 	scroll.scroll_vertical = 0
 	empty.hide()
 	if matches.is_empty():
@@ -116,14 +116,7 @@ func inspect_item(key: String):
 	var record = entries[key]
 	if preview_icon:
 		preview_icon.free()
-	preview_icon = mark(
-		heading.get_parent(),
-		Rect2(245, 60, 160, 150),
-		"materials" if record.kind == STACK else "items",
-		0,
-		B.RARITY[tier_of(record)] if tier_of(record) else B.BRASS,
-		record.asset
-	)
+	preview_icon = item_icon(heading.get_parent(), Rect2(245, 60, 160, 150), record)
 	var lines := PackedStringArray([record.get("group", record.kind)])
 	var tier = tier_of(record)
 	heading.add_theme_color_override("font_color", B.RARITY[tier] if tier else B.IVORY)
@@ -139,31 +132,43 @@ func inspect_item(key: String):
 			lines.append("Category    " + record.category)
 		lines.append("Level    %d     ·     Upgrade    %d" % [item.level, item.upgrade])
 		if item.has("gear_version"):
-			lines.append(
-				(
-					"Owner   "
-					+ (
-						profile.owned_copy(record.owner).definition.name
-						if record.owner
-						else "Unequipped"
-					)
-				)
+			var d = Gear.definitions[item.item]
+			var owner = (
+				"Worn by " + profile.owned_copy(record.owner).definition.name
+				if record.owner
+				else "Unequipped"
 			)
-			var levels = Gear.definitions[item.item].levels
-			lines.append(
-				(
-					"Maximum %d · Milestones reached %s"
-					% [
-						levels.maximum,
-						str(levels.milestones.filter(func(n): return n <= item.level))
-					]
+			var text = (
+				"[center]"
+				+ B.GOLD_TAG
+				+ (
+					"%d★   %s    ·    Level %d / %d[/color]\n"
+					% [d.rarity, record.category, item.level, d.levels.maximum]
 				)
+				+ owner
+				+ "[/center]\n"
 			)
-			lines.append_array(Inspect.gear_lines(item))
+			for line in Gear.Rules.attributes(d, item):
+				text += (
+					"\n"
+					+ B.GREEN_TAG
+					+ Inspect.bonus(line)
+					+ "[/color]   ·   "
+					+ line.group.capitalize()
+				)
 			if item.gear_rolls.secondary.is_empty():
-				lines.append("Secondary · None")
-			details.bbcode_enabled = false
-			show_details(record.title, "\n".join(lines))
+				text += "\nSecondary · None"
+			for t in Gear.Rules.traits(d, item):
+				text += "\n\n" + B.BLUE_TAG + t.title + "[/color]   " + Inspect.trait_text(t)
+			var gates = []
+			for n in d.levels.milestones:
+				if n <= item.level:
+					gates.append(str(n))
+			if gates:
+				text += "\n\nMilestones reached    " + "   ·   ".join(gates)
+			text += "\n\nEquip or upgrade from Heroes → Equipment."
+			details.bbcode_enabled = true
+			show_details(record.title, text)
 			return
 		if item.get("description", "") is String and not item.get("description", "").is_empty():
 			lines.append("\n" + item.description)
@@ -174,3 +179,13 @@ func inspect_item(key: String):
 			lines.append("%s    %s" % [stat, item.attributes[stat]])
 	details.bbcode_enabled = false
 	show_details(record.title, "\n".join(lines))
+
+
+func item_icon(parent, rect, record):
+	var tier = tier_of(record)
+	var color = B.RARITY[tier] if tier else B.BRASS
+	if record.kind == UNIQUE and record.data.has("gear_version"):
+		return insignia(parent, rect, Gear.definitions[record.data.item].slot, color, record.asset)
+	return mark(
+		parent, rect, "materials" if record.kind == STACK else "items", 0, color, record.asset
+	)

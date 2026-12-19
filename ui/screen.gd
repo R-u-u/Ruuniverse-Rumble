@@ -115,3 +115,16 @@ func currency_row(parent: Control, keys: Array, rect: Rect2) -> Dictionary:
 		value.size.x = width - 48
 		fields[key] = value
 	return fields
+
+
+func insignia(parent: Control, rect: Rect2, symbol: String, color: Color, key := "") -> Control:
+	var icon = preload("res://ui/insignia.gd").new(symbol, color, key)
+	place(parent, icon, rect)
+	return icon
+
+
+func inset(parent: Control, rect: Rect2, fill := B.BLACKWOOD, edge := B.WALNUT) -> Panel:
+	var surface = Panel.new()
+	surface.add_theme_stylebox_override("panel", B.box(fill, 9, edge))
+	place(parent, surface, rect)
+	return surface
