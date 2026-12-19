@@ -37,6 +37,15 @@ func run():
 	heroes.choose_hero(id)
 	var page = heroes.page
 	check(page.buy.disabled and page.notice.text != "", "Shortage explained")
+	check(page.summary.visible and not page.report.visible, "Summary opens first")
+	page.detail_toggle.pressed.emit()
+	check(page.report.visible and not page.summary.visible, "Full stat report opens")
+	page.select("catalyst")
+	for key in Schema.SLOTS:
+		page.skill_tabs[key].pressed.emit()
+		check(page.track == key and page.summary.visible, "Direct ability tab " + key)
+	page.detail_toggle.pressed.emit()
+	check(page.report.visible and page.skill_tabs.climax.visible, "Full ability report opens")
 	page.back()
 	heroes.back()
 	hub.profile.grant_test_resources()

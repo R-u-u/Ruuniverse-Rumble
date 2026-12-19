@@ -250,3 +250,62 @@ static func gear_lines(item):
 	for t in Gear.Rules.traits(d, item):
 		lines.append(t.title + " · " + trait_text(t))
 	return lines
+
+
+const STAT_NAMES = {
+	"hp": "Health",
+	"attack": "Attack",
+	"mag": "Magic",
+	"defense": "Defense",
+	"res": "Resistance",
+	"speed": "Speed",
+	"crit": "Critical chance",
+	"cdmg": "Critical damage",
+	"acc": "Accuracy",
+	"eva": "Evasion",
+	"ten": "Tenacity",
+	"agr": "Aggro"
+}
+
+
+static func number(value: float) -> String:
+	var result = String.num(value, 2)
+	if result.to_float() == 0 and value != 0:
+		return String.num(value, 5)
+	return result
+
+
+static func display_stat(stat: String, value: float) -> String:
+	if stat in Gear.CHANCES:
+		return number(value * 100) + "%"
+	return number(value) + ("×" if stat == "cdmg" else "")
+
+
+static func bonus(line) -> String:
+	var value = number(line.value)
+	if line.mode == "relative":
+		value = number(line.value * 100) + "%"
+	if line.mode == "points":
+		value = number(line.value * 100) + " pp"
+	return "+" + value + " " + STAT_NAMES[line.stat]
+
+
+# Distinguish copies by a short ordinal, without exposing storage keys.
+static func copy_names(items: Dictionary) -> Dictionary:
+	var groups = {}
+	var result = {}
+	for id in items:
+		var item = items[id]
+		if not item.has("gear_version"):
+			continue
+		if not groups.has(item.item):
+			groups[item.item] = []
+		groups[item.item].append(id)
+	for key in groups:
+		var ids = groups[key]
+		ids.sort()
+		for i in ids.size():
+			result[ids[i]] = (
+				Gear.definitions[key].name + ("  #" + str(i + 1) if ids.size() > 1 else "")
+			)
+	return result

@@ -1,5 +1,7 @@
 extends "res://ui/hero_browser.gd"
 
+var summary: Control
+var toggle: Button
 var draft: Array
 var saved: Array
 var slot_buttons := []
@@ -12,6 +14,11 @@ var discard: ConfirmationDialog
 func _ready():
 	header("Party")
 	load_collection(85, 480)
+	toggle = button(self, "Details", Rect2(937, 96, 136, 42), toggle_panel)
+	heading.size.x = 473
+	summary = Control.new()
+	place(self, summary, Rect2(450, 150, 617, 312))
+	details.hide()
 	saved = formation
 	draft = saved.duplicate()
 	label(self, "FORMATION", 32, 500, 15, BLUE)
@@ -39,7 +46,41 @@ func _ready():
 
 func inspect_hero(id: String):
 	super(id)
+	for child in summary.get_children():
+		child.free()
+	var owned = profile.owned_copy(id)
+	var unit = Fighter.new(owned, 0, 0)
+	var hero = unit.hero
+	mark(summary, Rect2(12, 3, 136, 136), "portraits", 0, B.RARITY[hero.rarity], hero.id)
+	label(summary, "Level %d   ·   Prestige %d" % [owned.level, owned.prestige], 179, 7, 18, GOLD)
+	for i in 3:
+		var key = ["hp", "attack", "speed"][i]
+		var x = 178 + i * 143
+		var tile = inset(summary, Rect2(x, 52, 131, 77))
+		centered(tile, Inspect.STAT_NAMES[key], Rect2(0, 6, 131, 24), 14, MUTED)
+		centered(tile, Inspect.number(unit.stats[key]), Rect2(0, 30, 131, 35), 20, B.IVORY)
+	var skills = RichTextLabel.new()
+	skills.bbcode_enabled = true
+	place(summary, skills, Rect2(14, 159, 594, 149))
+	for key in ["catalyst", "climax"]:
+		var skill = unit.skills[key]
+		skills.text += (
+			B.BLUE_TAG
+			+ skill.title
+			+ "[/color]    "
+			+ key.capitalize()
+			+ "   ·   %d energy\n" % skill.cost
+			+ Inspect.resolved_text(skill)
+			+ ("\n\n" if key == "catalyst" else "")
+		)
 	update_controls()
+
+
+func toggle_panel():
+	details.visible = not details.visible
+	summary.visible = not details.visible
+	toggle.text = "Summary" if details.visible else "Details"
+	B.fade(summary if summary.visible else details, B.TAB)
 
 
 func assign(index: int):

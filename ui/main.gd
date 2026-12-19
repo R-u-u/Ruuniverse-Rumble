@@ -403,7 +403,7 @@ func show_results():
 	place(self, results, Rect2(0, 0, 1120, 760))
 	results.retry.connect(retry_battle)
 	results.leave.connect(return_requested.emit)
-	results.present(battle.summary(), leave_button != null)
+	results.present(battle.summary(), leave_button != null, battle.units)
 
 
 func retry_battle():

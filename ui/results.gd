@@ -8,65 +8,72 @@ var outcome: Label
 var extras: VBoxContainer
 
 
-func present(summary: Dictionary, can_leave: bool):
+func present(summary: Dictionary, can_leave: bool, units := []):
 	B.fade(self, B.END)
-	mark(self, Rect2(330, 108, 440, 18), "rule", 0, B.BRASS if summary.winner == 0 else B.ASH)
-	label(self, "COMBAT ARENA     /     BATTLE REPORT", 64, 52, 16, BLUE)
-	outcome = label(
-		self,
-		"Victory" if summary.winner == 0 else "Defeat",
-		60,
-		82,
-		54,
-		GOLD if summary.winner == 0 else RED
+	var win = summary.winner == 0
+	var accent = GOLD if win else RED
+	outcome = centered(
+		self, "Victory" if win else "Defeat", Rect2(0, 28, 1120, 80), 54, accent, true
 	)
-	outcome.theme_type_variation = "Display"
-	label(self, "%.2f seconds" % summary.elapsed, 835, 110, 20, B.IVORY)
-	var positions = [72, 277, 461, 616, 778, 933]
-	var headers = ["ALLIES", "STATUS", "DEALT", "RECEIVED", "HEALED", "SHIELDED"]
-	for i in headers.size():
-		label(self, headers[i], positions[i], 202, 15, BLUE)
-	var scroll = ScrollContainer.new()
-	place(self, scroll, Rect2(55, 236, 1010, 274))
-	var rows = VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 9)
-	scroll.add_child(rows)
-	for record in summary.allies:
-		var row = Panel.new()
-		row.custom_minimum_size = Vector2(984, 78)
-		row.add_theme_stylebox_override("panel", B.box(B.TARN, 6, B.CYAN))
-		rows.add_child(row)
-		var fields = [
-			record.name,
-			"Survived" if record.alive else "Defeated",
-			record.dealt,
-			record.received,
-			record.healed,
-			record.shielded
-		]
-		for i in fields.size():
-			var color = B.IVORY
-			if i == 1:
-				color = GREEN if record.alive else RED
-			if i == 4:
-				color = GREEN
-			if i == 5:
-				color = BLUE
-			var cell = label(row, str(fields[i]), positions[i] - 55, 25, 19, color)
-			cell.clip_text = true
-			cell.size = Vector2(188 if i == 0 else 143, 32)
-	label(
+	mark(self, Rect2(130, 66, 220, 18), "rule")
+	mark(self, Rect2(770, 66, 220, 18), "rule")
+	centered(
 		self,
-		"Damage counts HP lost. Healing counts HP restored. Shielding counts capacity granted.",
-		64,
-		525,
-		16,
+		"Combat Arena    ·    %.2f seconds" % summary.elapsed,
+		Rect2(0, 113, 1120, 28),
+		18,
+		MUTED
+	)
+	var fields = {
+		"dealt": "Damage dealt",
+		"received": "Damage taken",
+		"healed": "Healing",
+		"shielded": "Shielding"
+	}
+	var totals = {}
+	for key in fields:
+		totals[key] = 0
+		for ally in summary.allies:
+			totals[key] += ally[key]
+	var colors = [GOLD, RED, GREEN, B.SHIELD]
+	var width = 1040.0 / summary.allies.size()
+	for i in summary.allies.size():
+		var ally = summary.allies[i]
+		var hero = units[i].hero if i < units.size() else {}
+		var color = B.RARITY[hero.rarity] if hero else B.BRASS
+		var w = width - 16
+		var tile = panel(Rect2(48 + i * width, 179, w, 406))
+		mark(tile, Rect2(w / 2 - 51, 18, 102, 102), "portraits", 0, color, hero.get("id", ""))
+		centered(tile, ally.name, Rect2(5, 126, w - 10, 36), 21, B.IVORY, true)
+		centered(
+			tile,
+			"Survived" if ally.alive else "Defeated",
+			Rect2(0, 162, w, 24),
+			15,
+			GREEN if ally.alive else RED
+		)
+		for j in fields.size():
+			var key = fields.keys()[j]
+			var y = 205 + j * 48
+			label(tile, fields[key], 22, y, 15, MUTED)
+			var value = label(tile, str(ally[key]), w - 149, y, 16, colors[j])
+			value.size.x = 127
+			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			var bar = meter(tile, Rect2(22, y + 26, w - 44, 5), "Health")
+			bar.add_theme_stylebox_override("fill", B.box(colors[j], 3))
+			bar.max_value = maxi(totals[key], 1)
+			bar.value = ally[key]
+	centered(
+		self,
+		"Each bar shows this hero’s share of the party total.",
+		Rect2(0, 597, 1120, 30),
+		15,
 		MUTED
 	)
 	# Reserved for a future encounter-provided result section. No reward data exists.
 	extras = VBoxContainer.new()
 	place(self, extras, Rect2(64, 570, 990, 60))
 	if can_leave:
-		hub_button = button(self, "Return to Hub", Rect2(520, 644, 255, 62), leave.emit)
-	retry_button = button(self, "Retry Battle", Rect2(792, 644, 258, 62), retry.emit)
+		hub_button = button(self, "Return to Hub", Rect2(293, 653, 255, 62), leave.emit)
+	retry_button = button(self, "Retry Battle", Rect2(568, 653, 258, 62), retry.emit)
 	retry_button.theme_type_variation = "Primary"

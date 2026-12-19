@@ -17,7 +17,11 @@ var target: SpinBox
 var buy: Button
 var notice: Label
 var tabs = {}
-var ability_menu: OptionButton
+var skill_tabs = {}
+const SKILL_NAMES = ["Catalyst", "Passive I", "Passive II", "Climax"]
+var summary: Control
+var detail_toggle: Button
+var expanded = false
 var upcoming: Label
 var title_label: Label
 var policy: Label
@@ -28,6 +32,7 @@ func setup(store, key):
 	id = key
 	var side = panel(Rect2(22, 20, 275, 720))
 	panel(Rect2(308, 103, 790, 450))
+	inset(self, Rect2(308, 564, 790, 176), B.HEARTWOOD)
 	var hero = profile.owned_copy(id).definition
 	var tint = B.RARITY[hero.rarity]
 	mark(side, Rect2(20, 8, 235, 150), "illustrations", 0, tint, hero.id)
@@ -66,9 +71,10 @@ func setup(store, key):
 	report.add_theme_constant_override("table_h_separation", 14)
 	place(self, report, Rect2(324, 118, 760, 430))
 	controls = Control.new()
-	place(self, controls, Rect2(324, 570, 760, 128))
+	place(self, controls, Rect2(324, 582, 760, 128))
 	target = SpinBox.new()
 	target.rounded = true
+	target.prefix = "To"
 	place(controls, target, Rect2(0, 0, 118, 45))
 	target.value_changed.connect(func(_value): preview())
 	button(controls, "+1", Rect2(130, 0, 74, 45), preset.bind("one"))
@@ -81,16 +87,22 @@ func setup(store, key):
 	notice = label(self, "", 324, 699, 16, GREEN)
 	notice.size = Vector2(750, 42)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ability_menu = picker(
-		Rect2(765, 20, 310, 46),
-		["Catalyst", "Passive I", "Passive II", "Climax"],
-		func(i): select(profile.Schema.SLOTS[i])
-	)
+	summary = Control.new()
+	place(self, summary, Rect2(324, 119, 758, 420))
+	detail_toggle = button(self, "Details", Rect2(910, 26, 178, 44), toggle_details)
+	for i in profile.Schema.SLOTS.size():
+		var slot = profile.Schema.SLOTS[i]
+		var btn = button(
+			self, SKILL_NAMES[i], Rect2(324 + i * 192, 120, 181, 48), select.bind(slot), "Tab"
+		)
+		btn.toggle_mode = true
+		skill_tabs[slot] = btn
 	select(track)
 
 
 func select(section: String):
 	track = section
+	expanded = false
 	notice.text = ""
 	refresh_page()
 	report.scroll_to_line(0)
@@ -105,9 +117,10 @@ func refresh_page():
 	level_meter.max_value = Config.LEVEL_MAX
 	level_meter.value = owned.level
 	var is_skill = track in profile.Schema.SLOTS
-	ability_menu.visible = is_skill
-	if is_skill:
-		ability_menu.select(profile.Schema.SLOTS.find(track))
+	for key in skill_tabs:
+		skill_tabs[key].visible = is_skill
+		skill_tabs[key].set_pressed_no_signal(key == track)
+	set_visibility()
 	var section = "catalyst" if is_skill else track
 	for key in tabs:
 		tabs[key].set_pressed_no_signal(key == section)
@@ -142,16 +155,13 @@ func refresh_page():
 	target.value = target.min_value
 	target.set_block_signals(false)
 	controls.visible = not maximum and record.unlocked
-	report.size.y = 420
-	upcoming.text = "Current %d / %d    ·    " % [info[0], info[1]]
+	upcoming.text = "Level %d / %d    ·    " % [info[0], info[1]]
 	if maximum:
 		upcoming.text += "Maximum reached"
 	elif not record.unlocked:
 		upcoming.text += "Locked"
 	else:
-		upcoming.text += (
-			"Next milestone %d    ·    Choose a target below" % Upgrades.next_gate(record, track)
-		)
+		upcoming.text += ("Next milestone at %d" % Upgrades.next_gate(record, track))
 	if track == "prestige" and not maximum:
 		upcoming.text = "P%d → P%d   ·   Maximum P%d" % [info[0], info[0] + 1, info[1]]
 	preview()
@@ -276,6 +286,7 @@ func preview():
 			"Stats use Level %d and P%d. Saved values retained." % [before.level, before.prestige]
 		)
 	report.text = "\n".join(lines)
+	present_summary(owned, q, before, after)
 
 
 func purchase():
@@ -328,7 +339,7 @@ func ability_lines(owned, q, record):
 				+ B.BLUE_TAG
 				+ (
 					"%s   ·   %s   Lv. %d / %d[/color]"
-					% [ability_menu.get_item_text(i), skill.title, skill.level, Config.ABILITY_MAX]
+					% [SKILL_NAMES[i], skill.title, skill.level, Config.ABILITY_MAX]
 				)
 			)
 		)
@@ -350,3 +361,148 @@ func show_reserved(owned):
 		)
 		lines.append("Skin selection and acquisition are unavailable.")
 	report.text = "\n".join(lines)
+
+
+func toggle_details():
+	expanded = not expanded
+	set_visibility()
+	report.scroll_to_line(0)
+	B.fade(report if expanded else summary, B.TAB)
+
+
+func set_visibility():
+	var skill = track in profile.Schema.SLOTS
+	detail_toggle.visible = track not in ["equipment", "skins"]
+	detail_toggle.text = "Overview" if expanded else "All abilities" if skill else "All stats"
+	report.visible = expanded or track == "skins"
+	summary.visible = detail_toggle.visible and not expanded
+	report.position.y = 184 if skill else 118
+	report.size.y = 352 if skill else 420
+
+
+func paragraph(parent, rect, text):
+	var body = RichTextLabel.new()
+	body.bbcode_enabled = true
+	body.text = text
+	body.add_theme_constant_override("line_separation", 8)
+	place(parent, body, rect)
+	return body
+
+
+func present_summary(owned, q, before, after):
+	for child in summary.get_children():
+		child.free()
+	if track in profile.Schema.SLOTS:
+		var live = owned.resolve(track)
+		label(summary, live.title, 10, 69, B.SECTION, B.IVORY).theme_type_variation = "Display"
+		var text = (
+			B.GOLD_TAG + "Now   ·   Level %d[/color]\n" % live.level + Inspect.resolved_text(live)
+		)
+		if live.cost or live.cooldown:
+			text += "\n%d energy   ·   %.1fs cooldown" % [live.cost, live.cooldown]
+		if q.has("projected"):
+			var next = profile.owned_copy(id)
+			next.ability_levels = q.projected.ability_levels
+			var skill = next.resolve(track)
+			text += (
+				"\n\n"
+				+ B.GREEN_TAG
+				+ "At level %d[/color]\n" % q.target
+				+ Inspect.resolved_text(skill)
+			)
+			if skill.cost or skill.cooldown:
+				text += "\n%d energy   ·   %.1fs cooldown" % [skill.cost, skill.cooldown]
+			var gate = Upgrades.next_gate(profile.snapshot().heroes[id], track)
+			var patch = owned.definition[track].milestones.get(gate, {})
+			text += (
+				"\n\n"
+				+ B.BLUE_TAG
+				+ "Level %d   ·   " % gate
+				+ patch.get("label", "No additional change")
+				+ "[/color]"
+			)
+		paragraph(summary, Rect2(10, 117, 736, 298), text)
+		return
+	var featured = ["hp", "attack", "mag"] if track == "level" else ["hp", "defense", "speed"]
+	for i in featured.size():
+		var key = featured[i]
+		var tile = inset(summary, Rect2(i * 257, 4, 244, 118))
+		var value = before.rows[key].permanent
+		var delta = after.rows[key].permanent - value
+		insignia(tile, Rect2(14, 23, 70, 70), key, [RED, GOLD, BLUE][i])
+		label(tile, Inspect.STAT_NAMES[key], 96, 13, 15, MUTED)
+		label(tile, Inspect.number(value), 96, 36, 25, B.IVORY)
+		label(
+			tile,
+			("+" if delta > 0 else "") + Inspect.number(delta) if delta else "Unchanged",
+			96,
+			78,
+			15,
+			GREEN if delta else MUTED
+		)
+	var rank = track == "prestige"
+	var current = before.prestige if rank else before.level
+	var maximum = Config.PRESTIGE_MAX if rank else Config.LEVEL_MAX
+	var goal = q.get("target", current)
+	var prefix = "Prestige " if rank else "Level "
+	var heading = (
+		prefix + str(current) + ("   →   " + prefix + str(goal) if goal != current else "")
+	)
+	label(summary, heading, 14, 157, B.SECTION, B.IVORY).theme_type_variation = "Display"
+	if rank:
+		mark(summary, Rect2(532, 157, 204, 34), "prestige", goal)
+	else:
+		var progress = meter(summary, Rect2(17, 211, 717, 9), "Level")
+		progress.max_value = maximum
+		progress.value = goal
+	var lines = PackedStringArray()
+	if rank:
+		for stage in Config.PRESTIGE_MILESTONES:
+			for key in profile.Schema.SLOTS:
+				var patch = owned.definition[key].prestige_modifications.get(stage)
+				if patch:
+					lines.append(
+						(
+							B.GOLD_TAG
+							+ "P%d   " % stage
+							+ "[/color]"
+							+ patch.get("label", "Ability change")
+						)
+					)
+		if not lines:
+			lines.append("Prestige increases this hero’s permanent stats.")
+	elif current < maximum:
+		var gate = Upgrades.next_gate(profile.snapshot().heroes[id], track)
+		var bonuses = owned.definition.progression.get("milestones", Config.MILESTONES)
+		lines.append(
+			(
+				B.GOLD_TAG
+				+ (
+					"Level %d milestone[/color]   +%.0f%% to eligible stats"
+					% [gate, 100 * bonuses.get(gate, 0)]
+				)
+			)
+		)
+	else:
+		lines.append("Maximum level reached.")
+	var changes = []
+	for key in Config.STATS:
+		if key in featured:
+			continue
+		var diff = after.rows[key].permanent - before.rows[key].permanent
+		if diff:
+			changes.append(
+				Inspect.STAT_NAMES[key] + " " + ("+" if diff > 0 else "") + Inspect.number(diff)
+			)
+	if changes:
+		lines.append(B.GREEN_TAG + "    ·    ".join(changes) + "[/color]")
+	if not rank:
+		lines.append(
+			(
+				"\n"
+				+ B.BLUE_TAG
+				+ "Basic attack[/color]   "
+				+ Inspect.resolved_text(owned.resolve("basic"))
+			)
+		)
+	paragraph(summary, Rect2(16, 218 if rank else 245, 727, 193 if rank else 166), "\n".join(lines))
