@@ -264,7 +264,11 @@ func run():
 	view.refresh()
 	check(view.choices.get_child_count() == 2, "Filter MAG weapons")
 	check(view.focus_panel.visible and not view.info.visible, "Gear opens with a summary")
-	check("Magic" in view.summary.text and "Aggro" not in view.summary.text, "Only changed stats")
+	var preview = Actions.assignment(saved(), other, "weapon", view.selected)
+	for key in Gear.Balance.STATS:
+		var changed = preview.before.rows[key].permanent != preview.after.rows[key].permanent
+		var caption = view.Inspect.STAT_NAMES[key] + "[/color]"
+		check((caption in view.summary.text) == changed, "Summary reflects actual roll for " + key)
 	view.detail_button.pressed.emit()
 	check(view.info.visible and "cap" in view.info.text, "Full comparison includes caps")
 	view.detail_button.pressed.emit()
