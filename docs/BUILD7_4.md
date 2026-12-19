@@ -11,16 +11,16 @@ Extract the entire preview ZIP to a new folder. Keep Rumble.pck next to Rumble.e
 ## 7.1 · Put an item on a party member
 
 1. If you already have the 7.0 samples, keep them. Otherwise choose **DEV · Profile → Add test gear** once. Return to the hub. **Party** controls who fights. **Heroes** controls what they wear.
-2. Open **Heroes → Tank → Equipment**. Select **Weapon**, open the wide dropdown below the six slots and select **Test Edge**. Scroll the comparison down to see current and projected stats. Click **Equip**. Return to Overview, then Party, and compare ATK. A fresh starter Tank with only the seeded Edge goes from 17 to 19 ATK.
-3. Select Weapon again. Compare both Test Focus items by their short identifiers and different MAG rolls. Sort by name, rarity, level or unassigned first. Filter by MAG and then return to All attributes. Replace Edge with Focus. The projected ATK should lose the old Edge contribution.
+2. Open **Heroes → Tank → Equipment**. Select **Weapon**, select the card for **Test Edge**. Review the changes or open Details for the full comparison. Click **Equip**. Return to Overview, then Party, and compare ATK. A fresh starter Tank with only the seeded Edge goes from 17 to 19 ATK.
+3. Select Weapon again. Compare both Test Focus items by their copy numbers and different MAG rolls. Sort by name, rarity, level or unassigned first. Filter by MAG and then return to All stats. Replace Edge with Focus. The projected ATK should lose the old Edge contribution.
 4. Open Striker's Weapon slot. Choose the exact Focus held by Tank. Click Transfer and cancel. Check Tank still has it. Repeat and confirm. The previous owner’s slot clears and any replaced item becomes free. Click Unequip to free the transferred item.
-5. Inspect **Inventory → Unique equipment**. Compare the item suffix, slot, owner, level and detailed values. Reopen the game. Assignment and all original rolls should survive.
+5. Inspect **Inventory → Unique equipment**. Compare the copy number, slot, owner, level and detailed values. Reopen the game. Assignment and all original rolls should survive.
 
-![Six slots and replacement comparison](screenshots/74-equipment.png)
+![Six slots and replacement comparison](screenshots/ui-equipment.png)
 
-[Inventory with assignments](screenshots/74-items.png)
+[Inventory with assignments](screenshots/ui-items.png)
 
-The hero slot map is the only assignment authority. Full instance keys are used for mutations, with a six-character prefix to distinguish copies on cards. Slot, ownership, unlock and optional authored ID, archetype or rarity lists are checked without blanket restrictions. Transfers verify the expected source owner. Every change commits a validated private candidate through Profile. Legacy generic items remain inspectable and supply no stats.
+The hero slot map is the only assignment authority. Full instance keys are used for mutations, with a display number to distinguish copies on cards. Slot, ownership, unlock and optional authored ID, archetype or rarity lists are checked without blanket restrictions. Transfers verify the expected source owner. Every change commits a validated private candidate through Profile. Legacy generic items remain inspectable and supply no stats.
 
 For each stat compute intrinsic growth, milestones and Prestige as in Build 6. Then compute (intrinsic + flat + percentage points) × (1 + summed relative bonuses) × any explicitly authored independent factors. Percentage points are fractional. For example +2 points adds 0.02 to CRIT. The optional definition stacking map uses multiply for independent factors. Add temporary flats to the uncapped permanent result, apply summed temporary percentages, then constrain once. Management displays the constrained permanent projection. Combat always starts with its uncapped counterpart. Permanent gear HP enters the unchanged SPD normalization of uncapped HP divided by the intrinsic progression multiplier minus fixed HP growth. Temporary shields and HP buffs do not enter this normalization. Shield capacity stays at three times effective maximum HP.
 
@@ -28,7 +28,7 @@ For each stat compute intrinsic growth, milestones and Prestige as in Build 6. T
 
 Choose an equipped or free Level 1 Test Edge and click **Upgrade item → Milestone**. Without resources the button should be disabled. Get **DEV · Profile → Test resources** and repeat. This also funds other test tracks. Level 6 costs 56 Drachma, five test gear parts and one test gear seal. The Edge primary rises from 2 to 2.7 ATK. Try +1, a typed destination followed by Enter, and Max affordable. Purchase the selected target. Check the new values in Overview, transfer the item and reopen the game. Level 24 is the maximum.
 
-![Upgrade preview](screenshots/74-upgrade.png)
+![Upgrade preview](screenshots/ui-upgrade.png)
 
 | Rarity | Base Drachma | Step growth |
 | --- | ---: | ---: |

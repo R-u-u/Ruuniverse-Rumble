@@ -1,5 +1,7 @@
 # Ruuniverse Rumble · Build 7.4
 
+[UI review and screenshots](docs/UI_REVIEW.md) · Show short summaries by default. Keep detailed projections available on demand. Copy numbers are display labels only.
+
 ## Equipment definitions and generation
 
 [Build 7 specification](docs/BUILD7_SPECIFICATION.md) · [Build 7.0 architecture, provisional values and tests](docs/BUILD7_0.md)
